@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from typing import Protocol
 
 
@@ -17,7 +18,10 @@ class LLMProvider(Protocol):
     name: str
 
     async def generate(self, prompt: str) -> str:
-        """Generate a text response from a prompt."""
+        """Generate a complete text response from a prompt."""
+
+    def generate_stream(self, prompt: str) -> AsyncIterator[str]:
+        """Stream the response one token at a time as an async iterator."""
 
 
 class EmbeddingProvider(Protocol):

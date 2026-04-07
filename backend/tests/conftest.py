@@ -11,6 +11,7 @@ def client():
     with (
         patch("app.main.ensure_trace_tables"),
         patch("app.main.ensure_rag_tables"),
+        patch("app.main.ensure_conversation_tables"),
         patch("app.main.create_trace"),
         patch("app.main.finish_trace"),
     ):

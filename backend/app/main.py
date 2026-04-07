@@ -8,6 +8,8 @@ from psycopg import connect
 from psycopg.errors import Error as PsycopgError
 
 from app.config import settings
+from app.conversations.router import router as conversations_router
+from app.conversations.storage import ensure_conversation_tables
 from app.rag.router import router as rag_router
 from app.rag.storage import ensure_rag_tables
 from app.tracing.storage import (
@@ -22,6 +24,7 @@ from app.tracing.storage import (
 async def lifespan(app: FastAPI):
     ensure_trace_tables(settings.database_url)
     ensure_rag_tables(settings.database_url, settings.rag_embed_dim)
+    ensure_conversation_tables(settings.database_url)
     yield
 
 
@@ -68,6 +71,7 @@ async def trace_middleware(request: Request, call_next):
 
 
 app.include_router(rag_router)
+app.include_router(conversations_router)
 
 
 @app.get("/health")

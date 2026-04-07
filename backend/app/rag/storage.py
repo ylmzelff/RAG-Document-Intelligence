@@ -163,3 +163,69 @@ def search_similar(
             rows = cur.fetchall()
 
     return [dict(zip(cols, row)) for row in rows]
+
+
+# ---------------------------------------------------------------------------
+# Document listing & deletion
+# ---------------------------------------------------------------------------
+
+def list_documents(database_url: str) -> list[dict]:
+    """Return all documents ordered by newest first, with chunk counts."""
+    sql = """
+    SELECT
+        d.id,
+        d.source_name,
+        d.size_bytes,
+        d.created_at,
+        COUNT(c.id)::int AS chunk_count
+    FROM documents d
+    LEFT JOIN chunks c ON c.document_id = d.id
+    GROUP BY d.id
+    ORDER BY d.created_at DESC;
+    """
+    with connect(database_url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql)
+            cols = [desc.name for desc in cur.description]
+            rows = cur.fetchall()
+    return [dict(zip(cols, row)) for row in rows]
+
+
+def get_document_with_stats(database_url: str, document_id: int) -> dict | None:
+    """Return a single document with its chunk count, or None if not found."""
+    sql = """
+    SELECT
+        d.id,
+        d.source_name,
+        d.content_hash,
+        d.size_bytes,
+        d.created_at,
+        COUNT(c.id)::int AS chunk_count
+    FROM documents d
+    LEFT JOIN chunks c ON c.document_id = d.id
+    WHERE d.id = %s
+    GROUP BY d.id;
+    """
+    with connect(database_url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (document_id,))
+            cols = [desc.name for desc in cur.description]
+            row = cur.fetchone()
+    if row is None:
+        return None
+    return dict(zip(cols, row))
+
+
+def delete_document(database_url: str, document_id: int) -> bool:
+    """Delete a document and all its chunks/embeddings (CASCADE).
+
+    Returns True if the document existed, False if not found.
+    """
+    sql = "DELETE FROM documents WHERE id = %s RETURNING id;"
+    with connect(database_url) as conn:
+        with conn.cursor() as cur:
+            cur.execute(sql, (document_id,))
+            row = cur.fetchone()
+        conn.commit()
+    return row is not None
+
