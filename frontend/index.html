@@ -5,19 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Doc Intelligence</title>
     <style>
-      *,
-      *::before,
-      *::after {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
       body {
-        font-family:
-          system-ui,
-          -apple-system,
-          sans-serif;
+        font-family: system-ui, -apple-system, sans-serif;
         background: #0f1117;
         color: #e2e8f0;
         min-height: 100vh;
@@ -27,303 +18,380 @@
         padding: 2rem 1rem;
       }
 
-      header {
-        text-align: center;
-        margin-bottom: 2.5rem;
-      }
-      header h1 {
-        font-size: 1.8rem;
-        font-weight: 700;
-        color: #7c3aed;
-      }
-      header p {
-        color: #94a3b8;
-        margin-top: 0.4rem;
-        font-size: 0.9rem;
-      }
+      header { text-align: center; margin-bottom: 2rem; }
+      header h1 { font-size: 1.8rem; font-weight: 700; color: #7c3aed; }
+      header p  { color: #94a3b8; margin-top: 0.4rem; font-size: 0.9rem; }
 
-      .container {
+      .layout {
         width: 100%;
-        max-width: 800px;
-        display: flex;
-        flex-direction: column;
-        gap: 1.5rem;
+        max-width: 1100px;
+        display: grid;
+        grid-template-columns: 340px 1fr;
+        gap: 1.25rem;
+        align-items: start;
       }
+      @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+
+      /* ─── Sidebar ─────────────────────────────────────── */
+      .sidebar { display: flex; flex-direction: column; gap: 1.25rem; }
 
       .card {
         background: #1e2130;
         border: 1px solid #2d3148;
         border-radius: 12px;
-        padding: 1.5rem;
+        padding: 1.25rem;
       }
-      .card h2 {
-        font-size: 1rem;
-        font-weight: 600;
-        color: #a78bfa;
-        margin-bottom: 1rem;
-      }
+      .card h2 { font-size: 0.95rem; font-weight: 600; color: #a78bfa; margin-bottom: 1rem; }
 
       label {
         display: block;
-        font-size: 0.82rem;
+        font-size: 0.8rem;
         color: #94a3b8;
-        margin-bottom: 0.35rem;
+        margin-bottom: 0.3rem;
       }
 
-      input[type="text"],
-      textarea {
+      /* Tabs */
+      .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+      .tab {
+        flex: 1; padding: 0.4rem; font-size: 0.8rem; font-weight: 600;
+        background: #0f1117; border: 1px solid #2d3148; border-radius: 6px;
+        color: #94a3b8; cursor: pointer; text-align: center; transition: all 0.15s;
+      }
+      .tab.active { background: #7c3aed22; border-color: #7c3aed; color: #a78bfa; }
+
+      input[type="text"], input[type="file"], textarea, select {
         width: 100%;
         background: #0f1117;
         border: 1px solid #2d3148;
         border-radius: 8px;
         color: #e2e8f0;
-        padding: 0.65rem 0.9rem;
-        font-size: 0.9rem;
+        padding: 0.6rem 0.85rem;
+        font-size: 0.88rem;
         outline: none;
         transition: border-color 0.15s;
       }
-      input[type="text"]:focus,
-      textarea:focus {
-        border-color: #7c3aed;
+      input[type="text"]:focus, textarea:focus, select:focus { border-color: #7c3aed; }
+      textarea { min-height: 100px; resize: vertical; font-family: inherit; }
+      select { cursor: pointer; }
+
+      input[type="file"] {
+        padding: 0.5rem;
+        cursor: pointer;
+        font-size: 0.82rem;
+        color: #94a3b8;
       }
-      textarea {
-        min-height: 120px;
-        resize: vertical;
-        font-family: inherit;
+      input[type="file"]::file-selector-button {
+        background: #7c3aed;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        padding: 0.3rem 0.75rem;
+        font-size: 0.82rem;
+        cursor: pointer;
+        margin-right: 0.6rem;
       }
+
+      .mt { margin-top: 0.75rem; }
 
       button {
         margin-top: 0.75rem;
-        padding: 0.65rem 1.4rem;
+        padding: 0.6rem 1.2rem;
         background: #7c3aed;
         color: #fff;
         border: none;
         border-radius: 8px;
-        font-size: 0.9rem;
+        font-size: 0.88rem;
         font-weight: 600;
         cursor: pointer;
         transition: background 0.15s;
+        width: 100%;
       }
-      button:hover:not(:disabled) {
-        background: #6d28d9;
+      button:hover:not(:disabled) { background: #6d28d9; }
+      button:disabled { opacity: 0.45; cursor: not-allowed; }
+      button.secondary {
+        background: transparent;
+        border: 1px solid #2d3148;
+        color: #94a3b8;
+        margin-top: 0.4rem;
       }
-      button:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
+      button.secondary:hover:not(:disabled) { border-color: #7c3aed; color: #a78bfa; background: #7c3aed11; }
+      button.danger {
+        background: transparent;
+        border: 1px solid #991b1b44;
+        color: #f87171;
+        padding: 0.25rem 0.6rem;
+        font-size: 0.75rem;
+        margin-top: 0;
+        width: auto;
       }
+      button.danger:hover:not(:disabled) { background: #7f1d1d33; }
 
       .status {
-        margin-top: 0.75rem;
-        font-size: 0.82rem;
-        border-radius: 6px;
-        padding: 0.5rem 0.9rem;
-        display: none;
+        margin-top: 0.65rem; font-size: 0.8rem; border-radius: 6px;
+        padding: 0.45rem 0.85rem; display: none;
       }
-      .status.ok {
-        display: block;
-        background: #14532d33;
-        color: #4ade80;
-        border: 1px solid #16a34a44;
-      }
-      .status.error {
-        display: block;
-        background: #7f1d1d33;
-        color: #f87171;
-        border: 1px solid #991b1b44;
-      }
-      .status.info {
-        display: block;
-        background: #1e3a5f33;
-        color: #60a5fa;
-        border: 1px solid #1e40af44;
-      }
+      .status.ok    { display: block; background: #14532d33; color: #4ade80; border: 1px solid #16a34a44; }
+      .status.error { display: block; background: #7f1d1d33; color: #f87171; border: 1px solid #991b1b44; }
+      .status.info  { display: block; background: #1e3a5f33; color: #60a5fa; border: 1px solid #1e40af44; }
 
-      .answer-box {
-        background: #0f1117;
-        border: 1px solid #2d3148;
-        border-radius: 8px;
-        padding: 1rem;
-        min-height: 60px;
-        font-size: 0.9rem;
-        line-height: 1.6;
-        white-space: pre-wrap;
-        word-break: break-word;
+      /* Document Library */
+      .doc-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+      .doc-item {
+        background: #0f1117; border: 1px solid #2d3148; border-radius: 8px;
+        padding: 0.65rem 0.85rem; display: flex; align-items: center; gap: 0.5rem;
       }
+      .doc-item .doc-info { flex: 1; min-width: 0; }
+      .doc-item .doc-name { font-size: 0.82rem; font-weight: 600; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .doc-item .doc-meta { font-size: 0.72rem; color: #475569; margin-top: 0.15rem; }
 
-      .citations {
-        margin-top: 1rem;
-        display: flex;
-        flex-direction: column;
-        gap: 0.5rem;
+      /* Conversation list */
+      .conv-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.75rem; }
+      .conv-item {
+        background: #0f1117; border: 1px solid #2d3148; border-radius: 8px;
+        padding: 0.5rem 0.75rem; display: flex; align-items: center; gap: 0.5rem;
+        cursor: pointer; transition: border-color 0.15s;
       }
+      .conv-item:hover { border-color: #7c3aed55; }
+      .conv-item.active { border-color: #7c3aed; background: #7c3aed11; }
+      .conv-item .conv-info { flex: 1; min-width: 0; }
+      .conv-item .conv-title { font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .conv-item .conv-meta  { font-size: 0.7rem; color: #475569; margin-top: 0.1rem; }
+
+      /* ─── Main pane ──────────────────────────────────── */
+      .main-pane { display: flex; flex-direction: column; gap: 1.25rem; }
+
+      /* Chat messages */
+      .chat-history {
+        background: #1e2130; border: 1px solid #2d3148; border-radius: 12px;
+        padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;
+        min-height: 120px; max-height: 420px; overflow-y: auto;
+      }
+      .msg { display: flex; flex-direction: column; gap: 0.2rem; }
+      .msg.user .bubble  { background: #7c3aed22; border: 1px solid #7c3aed44; align-self: flex-end; border-radius: 12px 12px 4px 12px; }
+      .msg.assistant .bubble { background: #0f1117; border: 1px solid #2d3148; align-self: flex-start; border-radius: 12px 12px 12px 4px; }
+      .bubble { padding: 0.65rem 0.9rem; font-size: 0.88rem; line-height: 1.6; max-width: 90%; white-space: pre-wrap; word-break: break-word; }
+      .msg-role { font-size: 0.7rem; color: #475569; padding: 0 0.2rem; }
+      .msg.user .msg-role  { text-align: right; color: #a78bfa88; }
+      .msg.assistant .msg-role { color: #47556988; }
+
+      /* Streaming cursor */
+      .cursor::after { content: "▋"; animation: blink 0.8s step-end infinite; opacity: 1; }
+      @keyframes blink { 50% { opacity: 0; } }
+
+      /* Citations */
+      .citations { display: flex; flex-direction: column; gap: 0.5rem; }
       .citation {
-        background: #0f1117;
-        border: 1px solid #2d3148;
-        border-radius: 8px;
-        padding: 0.75rem 1rem;
-        font-size: 0.82rem;
+        background: #0f1117; border: 1px solid #2d3148; border-radius: 8px;
+        padding: 0.65rem 0.9rem; font-size: 0.8rem;
       }
-      .citation .meta {
-        color: #a78bfa;
-        font-weight: 600;
-        margin-bottom: 0.3rem;
-      }
-      .citation .text {
-        color: #94a3b8;
-        line-height: 1.5;
-      }
+      .citation .meta { color: #a78bfa; font-weight: 600; margin-bottom: 0.25rem; }
+      .citation .text { color: #94a3b8; line-height: 1.5; }
 
-      .trace-bar {
-        font-size: 0.72rem;
-        color: #475569;
-        margin-top: 0.6rem;
-        word-break: break-all;
-      }
+      .trace-bar { font-size: 0.7rem; color: #334155; margin-top: 0.5rem; word-break: break-all; }
+
+      .qa-input-row { display: flex; gap: 0.5rem; align-items: flex-end; }
+      .qa-input-row input { flex: 1; margin: 0; }
+      .qa-input-row button { width: auto; margin: 0; padding: 0.6rem 1rem; white-space: nowrap; }
+
+      /* Empty state */
+      .empty { color: #334155; font-size: 0.82rem; text-align: center; padding: 1.5rem 0; }
     </style>
   </head>
   <body>
     <header>
       <h1>Doc Intelligence</h1>
-      <p>RAG-powered document Q&amp;A — local &amp; free</p>
+      <p>RAG-powered document Q&amp;A — local &amp; private</p>
     </header>
 
-    <div class="container">
-      <!-- INGEST CARD -->
-      <div class="card">
-        <h2>📄 Ingest Document</h2>
-        <label for="sourceName">Document name</label>
-        <input type="text" id="sourceName" placeholder="e.g. report.txt" />
+    <div class="layout">
+      <!-- ══ SIDEBAR ══════════════════════════════════════════════ -->
+      <div class="sidebar">
 
-        <label for="docContent" style="margin-top: 0.9rem"
-          >Content (plain text / markdown)</label
-        >
-        <textarea
-          id="docContent"
-          placeholder="Paste your document content here…"
-        ></textarea>
+        <!-- Ingest card -->
+        <div class="card">
+          <h2>📄 Ingest Document</h2>
 
-        <button id="ingestBtn">Ingest</button>
-        <div id="ingestStatus" class="status"></div>
-      </div>
+          <div class="tabs">
+            <div class="tab active" id="tabText" onclick="switchTab('text')">Paste Text</div>
+            <div class="tab"       id="tabFile" onclick="switchTab('file')">Upload File</div>
+          </div>
 
-      <!-- QA CARD -->
-      <div class="card">
-        <h2>💬 Ask a Question</h2>
-        <label for="question">Your question</label>
-        <input
-          type="text"
-          id="question"
-          placeholder="What does the document say about…?"
-        />
+          <!-- Text pane -->
+          <div id="paneText">
+            <label>Document name</label>
+            <input type="text" id="sourceName" placeholder="e.g. report.txt" />
+            <label class="mt">Content</label>
+            <textarea id="docContent" placeholder="Paste your document content here…"></textarea>
+          </div>
 
-        <button id="askBtn">Ask</button>
-        <div id="qaStatus" class="status"></div>
+          <!-- File pane -->
+          <div id="paneFile" style="display:none">
+            <label>File  <span style="color:#475569">(PDF, DOCX, TXT, MD)</span></label>
+            <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md" />
+            <label class="mt">Display name <span style="color:#475569">(optional)</span></label>
+            <input type="text" id="fileSourceName" placeholder="Defaults to filename" />
+          </div>
 
-        <div id="answerWrap" style="display: none; margin-top: 1rem">
-          <label>Answer</label>
-          <div class="answer-box" id="answerBox"></div>
-
-          <div class="citations" id="citationsWrap"></div>
-          <div class="trace-bar" id="traceBar"></div>
+          <button id="ingestBtn">Ingest</button>
+          <div id="ingestStatus" class="status"></div>
         </div>
-      </div>
-    </div>
+
+        <!-- Document library -->
+        <div class="card">
+          <h2>🗂 Document Library</h2>
+          <button class="secondary" style="margin-top:0" onclick="loadDocuments()">↻ Refresh</button>
+          <div class="doc-list" id="docList">
+            <div class="empty">No documents yet.</div>
+          </div>
+        </div>
+
+        <!-- Conversations -->
+        <div class="card">
+          <h2>💬 Conversations</h2>
+          <button onclick="newConversation()">+ New Conversation</button>
+          <button class="secondary" onclick="loadConversations()">↻ Refresh</button>
+          <div class="conv-list" id="convList">
+            <div class="empty">No conversations yet.</div>
+          </div>
+        </div>
+
+      </div><!-- /sidebar -->
+
+      <!-- ══ MAIN PANE ════════════════════════════════════════════ -->
+      <div class="main-pane">
+
+        <!-- Chat history -->
+        <div class="card">
+          <h2 id="chatTitle">💬 Ask a Question</h2>
+
+          <div class="chat-history" id="chatHistory">
+            <div class="empty" id="chatEmpty">Select or create a conversation, then ask a question.</div>
+          </div>
+
+          <div id="citationsWrap" class="citations" style="margin-top:0.75rem;display:none"></div>
+          <div class="trace-bar" id="traceBar"></div>
+
+          <div class="qa-input-row mt">
+            <input type="text" id="question" placeholder="Ask something about your documents…" />
+            <button id="askBtn" style="white-space:nowrap" onclick="ask()">Ask</button>
+          </div>
+          <div id="qaStatus" class="status"></div>
+        </div>
+
+      </div><!-- /main-pane -->
+    </div><!-- /layout -->
 
     <script type="module">
       const API = "http://localhost:8000";
 
+      /* ── State ─────────────────────────────────────────────── */
+      let activeConvId = null;   // selected conversation id
+
+      /* ── Helpers ─────────────────────────────────────────── */
       function setStatus(el, type, msg) {
         el.className = `status ${type}`;
         el.textContent = msg;
       }
 
-      /* ── INGEST ─────────────────────────────────────────── */
-      document
-        .getElementById("ingestBtn")
-        .addEventListener("click", async () => {
-          const btn = document.getElementById("ingestBtn");
-          const statusEl = document.getElementById("ingestStatus");
-          const name = document.getElementById("sourceName").value.trim();
-          const content = document.getElementById("docContent").value.trim();
+      function fmt(isoStr) {
+        return new Date(isoStr).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
+      }
 
-          if (!name)
-            return setStatus(statusEl, "error", "Document name is required.");
-          if (!content)
-            return setStatus(statusEl, "error", "Content cannot be empty.");
+      function fmtBytes(b) {
+        if (b < 1024) return b + " B";
+        if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
+        return (b / 1024 / 1024).toFixed(2) + " MB";
+      }
 
-          btn.disabled = true;
-          setStatus(statusEl, "info", "Ingesting — chunking & embedding…");
+      /* ── Tab switching ────────────────────────────────────── */
+      window.switchTab = function(tab) {
+        document.getElementById("paneText").style.display = tab === "text" ? "" : "none";
+        document.getElementById("paneFile").style.display = tab === "file" ? "" : "none";
+        document.getElementById("tabText").classList.toggle("active", tab === "text");
+        document.getElementById("tabFile").classList.toggle("active", tab === "file");
+      };
 
-          try {
-            const res = await fetch(`${API}/v1/ingest`, {
+      /* ── Document library ─────────────────────────────────── */
+      window.loadDocuments = async function() {
+        const list = document.getElementById("docList");
+        try {
+          const res = await fetch(`${API}/v1/documents`);
+          const docs = await res.json();
+          if (!docs.length) {
+            list.innerHTML = '<div class="empty">No documents yet.</div>';
+            return;
+          }
+          list.innerHTML = "";
+          docs.forEach(d => {
+            const item = document.createElement("div");
+            item.className = "doc-item";
+            item.innerHTML = `
+              <div class="doc-info">
+                <div class="doc-name" title="${d.source_name}">${d.source_name}</div>
+                <div class="doc-meta">${d.chunk_count} chunks · ${fmtBytes(d.size_bytes)} · ${fmt(d.created_at)}</div>
+              </div>
+              <button class="danger" onclick="deleteDoc(${d.id}, this)">Delete</button>`;
+            list.appendChild(item);
+          });
+        } catch (err) {
+          list.innerHTML = `<div class="empty" style="color:#f87171">Failed to load documents.</div>`;
+        }
+      };
+
+      window.deleteDoc = async function(id, btn) {
+        if (!confirm("Delete this document and all its chunks?")) return;
+        btn.disabled = true;
+        const res = await fetch(`${API}/v1/documents/${id}`, { method: "DELETE" });
+        if (res.ok || res.status === 204) {
+          loadDocuments();
+        } else {
+          btn.disabled = false;
+          alert("Delete failed.");
+        }
+      };
+
+      /* ── Ingest ───────────────────────────────────────────── */
+      document.getElementById("ingestBtn").addEventListener("click", async () => {
+        const btn        = document.getElementById("ingestBtn");
+        const statusEl   = document.getElementById("ingestStatus");
+        const isFile     = document.getElementById("tabFile").classList.contains("active");
+
+        btn.disabled = true;
+        setStatus(statusEl, "info", "Ingesting — chunking & embedding…");
+
+        try {
+          let res;
+          if (isFile) {
+            const fileInput = document.getElementById("fileInput");
+            const fileName  = document.getElementById("fileSourceName").value.trim();
+            if (!fileInput.files.length) {
+              setStatus(statusEl, "error", "Please select a file.");
+              btn.disabled = false;
+              return;
+            }
+            const form = new FormData();
+            form.append("file", fileInput.files[0]);
+            if (fileName) form.append("source_name", fileName);
+
+            res = await fetch(`${API}/v1/ingest/file`, { method: "POST", body: form });
+          } else {
+            const name    = document.getElementById("sourceName").value.trim();
+            const content = document.getElementById("docContent").value.trim();
+            if (!name)    { setStatus(statusEl, "error", "Document name is required."); btn.disabled = false; return; }
+            if (!content) { setStatus(statusEl, "error", "Content cannot be empty.");   btn.disabled = false; return; }
+
+            res = await fetch(`${API}/v1/ingest`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ source_name: name, content }),
             });
-            const data = await res.json();
-
-            if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-
-            setStatus(
-              statusEl,
-              "ok",
-              `✓ Ingested "${name}" — ${data.chunk_count} chunks  |  trace: ${data.trace_id}`,
-            );
-          } catch (err) {
-            setStatus(statusEl, "error", `Error: ${err.message}`);
-          } finally {
-            btn.disabled = false;
           }
-        });
 
-      /* ── QA ─────────────────────────────────────────────── */
-      document.getElementById("askBtn").addEventListener("click", async () => {
-        const btn = document.getElementById("askBtn");
-        const statusEl = document.getElementById("qaStatus");
-        const answerWrap = document.getElementById("answerWrap");
-        const question = document.getElementById("question").value.trim();
-
-        if (!question)
-          return setStatus(statusEl, "error", "Please enter a question.");
-
-        btn.disabled = true;
-        answerWrap.style.display = "none";
-        setStatus(statusEl, "info", "Retrieving context & generating answer…");
-
-        try {
-          const res = await fetch(`${API}/v1/qa`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ question }),
-          });
           const data = await res.json();
-
           if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
 
-          document.getElementById("answerBox").textContent = data.answer;
-
-          const citWrap = document.getElementById("citationsWrap");
-          citWrap.innerHTML = "";
-          if (data.citations.length) {
-            const heading = document.createElement("label");
-            heading.textContent = `Sources (${data.citations.length})`;
-            heading.style.marginTop = ".75rem";
-            citWrap.appendChild(heading);
-
-            data.citations.forEach((c, i) => {
-              const div = document.createElement("div");
-              div.className = "citation";
-              div.innerHTML = `
-                <div class="meta">[${i + 1}] ${c.source_name} · chunk ${c.chunk_index} · similarity ${c.similarity}</div>
-                <div class="text">${c.chunk_text}</div>`;
-              citWrap.appendChild(div);
-            });
-          }
-
-          document.getElementById("traceBar").textContent =
-            `trace_id: ${data.trace_id}`;
-          answerWrap.style.display = "block";
-          setStatus(statusEl, "ok", "Done.");
+          setStatus(statusEl, "ok", `✓ Ingested "${data.source_name || "document"}" — ${data.chunk_count} chunks`);
+          loadDocuments();
         } catch (err) {
           setStatus(statusEl, "error", `Error: ${err.message}`);
         } finally {
@@ -331,10 +399,213 @@
         }
       });
 
-      /* ── Enter key on question input ────────────────────── */
-      document.getElementById("question").addEventListener("keydown", (e) => {
-        if (e.key === "Enter") document.getElementById("askBtn").click();
+      /* ── Conversations ───────────────────────────────────── */
+      window.loadConversations = async function() {
+        const list = document.getElementById("convList");
+        try {
+          const res   = await fetch(`${API}/v1/conversations/`);
+          const convs = await res.json();
+          if (!convs.length) {
+            list.innerHTML = '<div class="empty">No conversations yet.</div>';
+            return;
+          }
+          list.innerHTML = "";
+          convs.forEach(c => {
+            const item = document.createElement("div");
+            item.className = "conv-item" + (c.id === activeConvId ? " active" : "");
+            item.dataset.id = c.id;
+            item.innerHTML = `
+              <div class="conv-info" onclick="selectConversation(${c.id}, '${(c.title || "Conversation #" + c.id).replace(/'/g, "\\'")}')">
+                <div class="conv-title">${c.title || "Conversation #" + c.id}</div>
+                <div class="conv-meta">${c.message_count} messages · ${fmt(c.updated_at)}</div>
+              </div>
+              <button class="danger" onclick="deleteConv(${c.id})">✕</button>`;
+            list.appendChild(item);
+          });
+        } catch (err) {
+          list.innerHTML = `<div class="empty" style="color:#f87171">Failed to load.</div>`;
+        }
+      };
+
+      window.newConversation = async function() {
+        const title = prompt("Conversation title (optional):") || null;
+        const res   = await fetch(`${API}/v1/conversations/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          await loadConversations();
+          selectConversation(data.id, data.title || "Conversation #" + data.id);
+        }
+      };
+
+      window.deleteConv = async function(id) {
+        if (!confirm("Delete this conversation?")) return;
+        await fetch(`${API}/v1/conversations/${id}`, { method: "DELETE" });
+        if (activeConvId === id) {
+          activeConvId = null;
+          document.getElementById("chatHistory").innerHTML = '<div class="empty" id="chatEmpty">Select or create a conversation, then ask a question.</div>';
+          document.getElementById("chatTitle").textContent = "💬 Ask a Question";
+          document.getElementById("citationsWrap").style.display = "none";
+        }
+        loadConversations();
+      };
+
+      window.selectConversation = async function(id, title) {
+        activeConvId = id;
+        document.getElementById("chatTitle").textContent = `💬 ${title}`;
+
+        // Update UI active state
+        document.querySelectorAll(".conv-item").forEach(el => {
+          el.classList.toggle("active", parseInt(el.dataset.id) === id);
+        });
+
+        // Load history
+        const res  = await fetch(`${API}/v1/conversations/${id}/messages`);
+        const msgs = await res.json();
+        const hist = document.getElementById("chatHistory");
+        hist.innerHTML = "";
+        if (!msgs.length) {
+          hist.innerHTML = '<div class="empty">No messages yet. Ask your first question!</div>';
+        } else {
+          msgs.forEach(m => appendMessage(m.role, m.content, false));
+          hist.scrollTop = hist.scrollHeight;
+        }
+        document.getElementById("citationsWrap").style.display = "none";
+        document.getElementById("traceBar").textContent = "";
+      };
+
+      /* ── Chat helpers ─────────────────────────────────── */
+      function appendMessage(role, content, withCursor = false) {
+        const hist = document.getElementById("chatHistory");
+        // Remove empty placeholder
+        const empty = hist.querySelector(".empty");
+        if (empty) empty.remove();
+
+        const msg    = document.createElement("div");
+        msg.className = `msg ${role}`;
+        const label  = role === "user" ? "You" : "Assistant";
+        msg.innerHTML = `
+          <div class="msg-role">${label}</div>
+          <div class="bubble${withCursor ? " cursor" : ""}">${escHtml(content)}</div>`;
+        hist.appendChild(msg);
+        hist.scrollTop = hist.scrollHeight;
+        return msg.querySelector(".bubble");
+      }
+
+      function escHtml(str) {
+        return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      }
+
+      function renderCitations(citations) {
+        const wrap = document.getElementById("citationsWrap");
+        if (!citations.length) { wrap.style.display = "none"; return; }
+        wrap.style.display = "flex";
+        wrap.innerHTML = `<label style="font-size:.8rem;color:#94a3b8">Sources (${citations.length})</label>`;
+        citations.forEach((c, i) => {
+          const div = document.createElement("div");
+          div.className = "citation";
+          div.innerHTML = `
+            <div class="meta">[${i+1}] ${escHtml(c.source_name)} · chunk ${c.chunk_index} · ${c.similarity}</div>
+            <div class="text">${escHtml(c.chunk_text)}</div>`;
+          wrap.appendChild(div);
+        });
+      }
+
+      /* ── Ask (streaming SSE) ──────────────────────────── */
+      window.ask = async function() {
+        const btn      = document.getElementById("askBtn");
+        const statusEl = document.getElementById("qaStatus");
+        const question = document.getElementById("question").value.trim();
+
+        if (!question) { setStatus(statusEl, "error", "Please enter a question."); return; }
+        if (!activeConvId) { setStatus(statusEl, "error", "Select or create a conversation first."); return; }
+
+        btn.disabled = true;
+        document.getElementById("question").value = "";
+        setStatus(statusEl, "info", "Thinking…");
+        document.getElementById("citationsWrap").style.display = "none";
+        document.getElementById("traceBar").textContent = "";
+
+        // Show user message immediately
+        appendMessage("user", question);
+
+        try {
+          const res = await fetch(`${API}/v1/qa/stream`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question, conversation_id: activeConvId }),
+          });
+
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `HTTP ${res.status}`);
+          }
+
+          const reader  = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer    = "";
+          let bubble    = null;  // assistant bubble element
+          let fullText  = "";
+
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n\n");
+            buffer = lines.pop();   // keep incomplete chunk
+
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              const payload = line.slice(6);
+              if (payload === "[DONE]") break;
+
+              let evt;
+              try { evt = JSON.parse(payload); } catch { continue; }
+
+              if (evt.type === "meta") {
+                renderCitations(evt.citations || []);
+                if (evt.trace_id) {
+                  document.getElementById("traceBar").textContent = `trace_id: ${evt.trace_id}`;
+                }
+              } else if (evt.type === "token") {
+                if (!bubble) {
+                  bubble   = appendMessage("assistant", "", true);
+                  fullText = "";
+                }
+                fullText += evt.content;
+                bubble.textContent = fullText;  // textContent prevents XSS, no escaping needed
+                bubble.classList.add("cursor");
+                document.getElementById("chatHistory").scrollTop =
+                  document.getElementById("chatHistory").scrollHeight;
+              } else if (evt.type === "error") {
+                setStatus(statusEl, "error", `Error: ${evt.detail}`);
+              }
+            }
+          }
+
+          // Remove streaming cursor
+          if (bubble) bubble.classList.remove("cursor");
+          loadConversations();   // refresh message counts in sidebar
+          setStatus(statusEl, "ok", "Done.");
+        } catch (err) {
+          setStatus(statusEl, "error", `Error: ${err.message}`);
+        } finally {
+          btn.disabled = false;
+        }
+      };
+
+      /* Enter key */
+      document.getElementById("question").addEventListener("keydown", e => {
+        if (e.key === "Enter" && !e.shiftKey) ask();
       });
+
+      /* ── Init ─────────────────────────────────────────── */
+      loadDocuments();
+      loadConversations();
     </script>
   </body>
 </html>

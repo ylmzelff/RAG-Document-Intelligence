@@ -1,3 +1,6 @@
+import json
+from collections.abc import AsyncIterator
+
 import httpx
 
 from app.providers.base import LLMProvider, ProviderRequestError
@@ -25,6 +28,36 @@ class OllamaProvider(LLMProvider):
             raise ProviderRequestError("Ollama response format is invalid") from exc
         except httpx.HTTPError as exc:
             raise ProviderRequestError(f"Ollama request failed: {exc}") from exc
+
+    async def generate_stream(self, prompt: str) -> AsyncIterator[str]:
+        """Stream tokens from Ollama's /api/generate endpoint.
+
+        Ollama streams newline-delimited JSON objects:
+          {"response": "<token>", "done": false}
+          ...
+          {"response": "", "done": true, ...}
+        """
+        url = f"{self.base_url}/api/generate"
+        payload = {"model": self.model, "prompt": prompt, "stream": True}
+
+        try:
+            async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+                async with client.stream("POST", url, json=payload) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line:
+                            continue
+                        try:
+                            data = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        token: str = data.get("response", "")
+                        if token:
+                            yield token
+                        if data.get("done", False):
+                            break
+        except httpx.HTTPError as exc:
+            raise ProviderRequestError(f"Ollama streaming request failed: {exc}") from exc
 
 
 class OllamaEmbeddingProvider:
