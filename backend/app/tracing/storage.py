@@ -10,10 +10,15 @@ def utcnow() -> datetime:
 
 
 def ensure_trace_tables(database_url: str) -> None:
+    migration_sql = """
+    ALTER TABLE traces ADD COLUMN IF NOT EXISTS
+        user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
+    """
     query = """
     CREATE TABLE IF NOT EXISTS traces (
         id BIGSERIAL PRIMARY KEY,
         trace_id UUID UNIQUE NOT NULL,
+        user_id  BIGINT REFERENCES users(id) ON DELETE SET NULL,
         method TEXT NOT NULL,
         path TEXT NOT NULL,
         status_code INTEGER,
@@ -36,6 +41,7 @@ def ensure_trace_tables(database_url: str) -> None:
     """
     with connect(database_url) as conn:
         with conn.cursor() as cur:
+            cur.execute(migration_sql)
             cur.execute(query)
         conn.commit()
 
@@ -65,18 +71,20 @@ def finish_trace(
     ended_at: datetime,
     latency_ms: int,
     error: str | None = None,
+    user_id: int | None = None,
 ) -> None:
     query = """
     UPDATE traces
     SET status_code = %s,
         ended_at = %s,
         latency_ms = %s,
-        error = %s
+        error = %s,
+        user_id = COALESCE(%s, user_id)
     WHERE trace_id = %s;
     """
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(query, (status_code, ended_at, latency_ms, error, trace_id))
+            cur.execute(query, (status_code, ended_at, latency_ms, error, user_id, trace_id))
         conn.commit()
 
 

@@ -1,0 +1,4 @@
+# ML/AI dependencies — heavy packages installed separately
+# These are only needed for re-ranking and RAG evaluation features.
+# Install with: pip install -r requirements-ml.txt
+sentence-transformers==3.4.1

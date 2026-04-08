@@ -1,611 +1,659 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Doc Intelligence</title>
+    <title>DocIntel - AI Document Intelligence</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
-      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      /* === DESIGN TOKENS === */
+      :root {
+        --bg:          #0c1117;
+        --surface:     #131c2b;
+        --card:        #182035;
+        --border:      #253552;
+        --border-soft: #1e2d42;
+        --accent:      #7c3aed;
+        --accent-light:#a78bfa;
+        --accent-glow: #7c3aed2e;
+        --text:        #e2e8f0;
+        --text-sub:    #8898aa;
+        --text-muted:  #4a5c78;
+        --success-bg:  #0d2b1a;
+        --success-text:#4ade80;
+        --success-bdr: #16a34a44;
+        --error-bg:    #2b0d0d;
+        --error-text:  #f87171;
+        --error-bdr:   #991b1b44;
+        --info-bg:     #0d1e40;
+        --info-text:   #60a5fa;
+        --info-bdr:    #1e40af44;
+        --radius:      14px;
+        --radius-sm:   8px;
+        --shadow-card: 0 4px 24px #00000050, 0 1px 3px #00000070;
+        --t:           0.18s ease;
+      }
+
+      *,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html { scroll-behavior: smooth; }
 
       body {
-        font-family: system-ui, -apple-system, sans-serif;
-        background: #0f1117;
-        color: #e2e8f0;
+        font-family: 'Inter', system-ui, sans-serif;
+        background: var(--bg);
+        color: var(--text);
         min-height: 100vh;
         display: flex;
         flex-direction: column;
-        align-items: center;
-        padding: 2rem 1rem;
+        background-image:
+          radial-gradient(ellipse 900px 400px at 50% -60px, #7c3aed18 0%, transparent 70%),
+          radial-gradient(ellipse 600px 300px at 80% 60%, #1e40af0a 0%, transparent 60%);
       }
 
-      header { text-align: center; margin-bottom: 2rem; }
-      header h1 { font-size: 1.8rem; font-weight: 700; color: #7c3aed; }
-      header p  { color: #94a3b8; margin-top: 0.4rem; font-size: 0.9rem; }
+      /* === SCROLLBAR === */
+      ::-webkit-scrollbar { width: 5px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+      ::-webkit-scrollbar-thumb:hover { background: #344060; }
 
-      .layout {
+      /* === TOP NAV === */
+      .topnav {
+        display: flex;
+        align-items: center;
+        padding: 0.8rem 2rem;
+        border-bottom: 1px solid var(--border);
+        background: #0e151fee;
+        backdrop-filter: blur(14px);
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        gap: 1rem;
+      }
+      .topnav .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        text-decoration: none;
+      }
+      .brand-icon {
+        width: 30px; height: 30px;
+        background: linear-gradient(135deg, #7c3aed, #a855f7);
+        border-radius: 7px;
+        display: flex; align-items: center; justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 0 12px #7c3aed55;
+      }
+      .brand-name {
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--text);
+        letter-spacing: -0.03em;
+      }
+      .brand-name .hi { color: var(--accent-light); }
+      .topnav .spacer { flex: 1; }
+      .topnav .tagline {
+        font-size: 0.73rem;
+        color: var(--text-muted);
+        display: none;
+      }
+      @media (min-width: 680px) { .topnav .tagline { display: block; } }
+
+      #userBadge { display: none; align-items: center; gap: 0.55rem; }
+      .avatar {
+        width: 28px; height: 28px; border-radius: 50%;
+        background: linear-gradient(135deg, #7c3aed, #a855f7);
+        display: flex; align-items: center; justify-content: center;
+        font-size: 0.65rem; font-weight: 700; color: #fff; flex-shrink: 0;
+      }
+      #userEmail { font-size: 0.78rem; color: var(--accent-light); font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      #signOutBtn {
+        padding: 0.28rem 0.7rem; font-size: 0.72rem; font-weight: 600;
+        background: transparent; border: 1px solid var(--border); border-radius: 6px;
+        color: var(--text-sub); cursor: pointer; transition: all var(--t); font-family: inherit;
+      }
+      #signOutBtn:hover { border-color: var(--error-text); color: var(--error-text); }
+
+      /* === PAGE LAYOUT === */
+      .page {
+        flex: 1;
         width: 100%;
-        max-width: 1100px;
+        margin: 0 auto;
+        padding: 1.4rem 1.75rem 2.5rem;
         display: grid;
-        grid-template-columns: 340px 1fr;
+        grid-template-columns: 320px 1fr;
         gap: 1.25rem;
         align-items: start;
       }
-      @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+      @media (max-width: 860px) { .page { grid-template-columns: 1fr; } }
 
-      /* ─── Sidebar ─────────────────────────────────────── */
-      .sidebar { display: flex; flex-direction: column; gap: 1.25rem; }
-
+      /* === CARD === */
       .card {
-        background: #1e2130;
-        border: 1px solid #2d3148;
-        border-radius: 12px;
-        padding: 1.25rem;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.2rem;
+        box-shadow: var(--shadow-card);
       }
-      .card h2 { font-size: 0.95rem; font-weight: 600; color: #a78bfa; margin-bottom: 1rem; }
-
-      label {
-        display: block;
-        font-size: 0.8rem;
-        color: #94a3b8;
-        margin-bottom: 0.3rem;
+      .card-title {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--text-sub);
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        margin-bottom: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+      }
+      .card-title .icon-wrap {
+        color: var(--accent-light);
+        display: flex;
+        align-items: center;
       }
 
-      /* Tabs */
-      .tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+      /* === SIDEBAR === */
+      .sidebar { display: flex; flex-direction: column; gap: 1rem; }
+
+      /* === TABS === */
+      .tabs {
+        display: flex;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 3px;
+        gap: 2px;
+        margin-bottom: 1rem;
+      }
       .tab {
-        flex: 1; padding: 0.4rem; font-size: 0.8rem; font-weight: 600;
-        background: #0f1117; border: 1px solid #2d3148; border-radius: 6px;
-        color: #94a3b8; cursor: pointer; text-align: center; transition: all 0.15s;
+        flex: 1; padding: 0.38rem 0.5rem; font-size: 0.76rem; font-weight: 600;
+        background: transparent; border: none; border-radius: 7px;
+        color: var(--text-sub); cursor: pointer; text-align: center;
+        transition: all var(--t); font-family: inherit;
       }
-      .tab.active { background: #7c3aed22; border-color: #7c3aed; color: #a78bfa; }
+      .tab.active {
+        background: linear-gradient(135deg, #7c3aed, #6d28d9);
+        color: #fff; box-shadow: 0 2px 8px #7c3aed50;
+      }
+      .tab:hover:not(.active) { color: var(--text); background: #ffffff08; }
 
-      input[type="text"], input[type="file"], textarea, select {
-        width: 100%;
-        background: #0f1117;
-        border: 1px solid #2d3148;
-        border-radius: 8px;
-        color: #e2e8f0;
-        padding: 0.6rem 0.85rem;
-        font-size: 0.88rem;
-        outline: none;
-        transition: border-color 0.15s;
+      /* === FORM === */
+      label {
+        display: block; font-size: 0.73rem; font-weight: 600;
+        color: var(--text-sub); margin-bottom: 0.32rem; letter-spacing: 0.02em;
       }
-      input[type="text"]:focus, textarea:focus, select:focus { border-color: #7c3aed; }
-      textarea { min-height: 100px; resize: vertical; font-family: inherit; }
+      label .dim { color: var(--text-muted); font-weight: 400; }
+
+      input[type="text"], input[type="email"], input[type="password"], textarea, select {
+        width: 100%; background: var(--surface); border: 1px solid var(--border);
+        border-radius: var(--radius-sm); color: var(--text);
+        padding: 0.58rem 0.85rem; font-size: 0.84rem; font-family: inherit;
+        outline: none; transition: border-color var(--t), box-shadow var(--t);
+      }
+      input::placeholder, textarea::placeholder { color: var(--text-muted); }
+      input:focus, textarea:focus, select:focus {
+        border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow);
+      }
+      textarea { min-height: 92px; resize: vertical; line-height: 1.55; }
       select { cursor: pointer; }
+      .mt { margin-top: 0.8rem; }
 
-      input[type="file"] {
-        padding: 0.5rem;
-        cursor: pointer;
-        font-size: 0.82rem;
-        color: #94a3b8;
+      /* === DROP ZONE === */
+      .drop-zone {
+        border: 2px dashed var(--border); border-radius: var(--radius-sm);
+        padding: 1.4rem 1rem; text-align: center; cursor: pointer;
+        transition: all var(--t); position: relative; background: var(--surface);
       }
-      input[type="file"]::file-selector-button {
-        background: #7c3aed;
-        color: #fff;
-        border: none;
-        border-radius: 6px;
-        padding: 0.3rem 0.75rem;
-        font-size: 0.82rem;
-        cursor: pointer;
-        margin-right: 0.6rem;
-      }
+      .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--accent-glow); }
+      .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+      .drop-zone-icon { margin-bottom: 0.4rem; color: var(--accent-light); opacity: 0.7; display: flex; justify-content: center; }
+      .drop-zone-label { font-size: 0.78rem; color: var(--text-sub); }
+      .drop-zone-label strong { color: var(--accent-light); }
+      .drop-zone-hint { font-size: 0.68rem; color: var(--text-muted); margin-top: 0.2rem; }
+      .drop-zone.has-file .drop-zone-label { color: var(--success-text); }
 
-      .mt { margin-top: 0.75rem; }
+      /* === BUTTONS === */
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        gap: 0.38rem; padding: 0.58rem 1.1rem; border: none;
+        border-radius: var(--radius-sm); font-size: 0.84rem; font-weight: 600;
+        font-family: inherit; cursor: pointer; transition: all var(--t);
+        white-space: nowrap; width: 100%; margin-top: 0.8rem;
+      }
+      .btn-primary {
+        background: linear-gradient(135deg, #7c3aed, #6d28d9);
+        color: #fff; box-shadow: 0 2px 10px #7c3aed40;
+      }
+      .btn-primary:hover:not(:disabled) {
+        background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+        box-shadow: 0 4px 18px #7c3aed55; transform: translateY(-1px);
+      }
+      .btn-primary:active:not(:disabled) { transform: translateY(0); }
+      .btn-secondary {
+        background: transparent; border: 1px solid var(--border); color: var(--text-sub);
+      }
+      .btn-secondary:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-light); background: var(--accent-glow); }
+      .btn-danger {
+        background: transparent; border: 1px solid transparent;
+        color: var(--error-text); opacity: 0.55; padding: 0.22rem 0.5rem;
+        font-size: 0.72rem; width: auto; margin-top: 0; border-radius: 6px;
+      }
+      .btn-danger:hover:not(:disabled) { background: var(--error-bg); border-color: var(--error-bdr); opacity: 1; }
+      .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
 
-      button {
-        margin-top: 0.75rem;
-        padding: 0.6rem 1.2rem;
-        background: #7c3aed;
-        color: #fff;
-        border: none;
-        border-radius: 8px;
-        font-size: 0.88rem;
-        font-weight: 600;
-        cursor: pointer;
-        transition: background 0.15s;
-        width: 100%;
+      .spinner {
+        width: 13px; height: 13px;
+        border: 2px solid #ffffff44; border-top-color: #fff;
+        border-radius: 50%; animation: spin 0.7s linear infinite; flex-shrink: 0;
       }
-      button:hover:not(:disabled) { background: #6d28d9; }
-      button:disabled { opacity: 0.45; cursor: not-allowed; }
-      button.secondary {
-        background: transparent;
-        border: 1px solid #2d3148;
-        color: #94a3b8;
-        margin-top: 0.4rem;
-      }
-      button.secondary:hover:not(:disabled) { border-color: #7c3aed; color: #a78bfa; background: #7c3aed11; }
-      button.danger {
-        background: transparent;
-        border: 1px solid #991b1b44;
-        color: #f87171;
-        padding: 0.25rem 0.6rem;
-        font-size: 0.75rem;
-        margin-top: 0;
-        width: auto;
-      }
-      button.danger:hover:not(:disabled) { background: #7f1d1d33; }
+      @keyframes spin { to { transform: rotate(360deg); } }
 
+      /* === STATUS === */
       .status {
-        margin-top: 0.65rem; font-size: 0.8rem; border-radius: 6px;
-        padding: 0.45rem 0.85rem; display: none;
+        margin-top: 0.6rem; font-size: 0.77rem; border-radius: var(--radius-sm);
+        padding: 0.48rem 0.85rem; display: none; line-height: 1.5;
       }
-      .status.ok    { display: block; background: #14532d33; color: #4ade80; border: 1px solid #16a34a44; }
-      .status.error { display: block; background: #7f1d1d33; color: #f87171; border: 1px solid #991b1b44; }
-      .status.info  { display: block; background: #1e3a5f33; color: #60a5fa; border: 1px solid #1e40af44; }
+      .status.ok    { display:block; background:var(--success-bg); color:var(--success-text); border:1px solid var(--success-bdr); }
+      .status.error { display:block; background:var(--error-bg);   color:var(--error-text);   border:1px solid var(--error-bdr);   }
+      .status.info  { display:block; background:var(--info-bg);    color:var(--info-text);    border:1px solid var(--info-bdr);    }
 
-      /* Document Library */
-      .doc-list { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.75rem; }
+      /* === DOC LIST === */
+      .doc-list { display:flex; flex-direction:column; gap:0.4rem; margin-top:0.7rem; }
       .doc-item {
-        background: #0f1117; border: 1px solid #2d3148; border-radius: 8px;
-        padding: 0.65rem 0.85rem; display: flex; align-items: center; gap: 0.5rem;
+        background: var(--surface); border: 1px solid var(--border-soft);
+        border-radius: 9px; padding: 0.55rem 0.8rem;
+        display: flex; align-items: center; gap: 0.6rem;
+        transition: border-color var(--t), background var(--t);
+        cursor: pointer;
       }
-      .doc-item .doc-info { flex: 1; min-width: 0; }
-      .doc-item .doc-name { font-size: 0.82rem; font-weight: 600; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .doc-item .doc-meta { font-size: 0.72rem; color: #475569; margin-top: 0.15rem; }
+      .doc-item:hover { border-color: var(--border); background: #ffffff05; }
+      .doc-item.active {
+        border-color: var(--accent);
+        background: var(--accent-glow);
+        box-shadow: 0 0 0 1px #7c3aed44;
+      }
+      .doc-icon {
+        width: 30px; height: 30px; border-radius: 7px; flex-shrink: 0;
+        background: linear-gradient(135deg, #7c3aed20, #a855f710);
+        border: 1px solid #7c3aed30;
+        display: flex; align-items: center; justify-content: center;
+        color: var(--accent-light);
+      }
+      .doc-info { flex: 1; min-width: 0; }
+      .doc-name { font-size: 0.79rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .doc-meta { font-size: 0.67rem; color: var(--text-muted); margin-top: 0.12rem; }
+      .doc-badge {
+        font-size: 0.64rem; font-weight: 700; padding: 0.1rem 0.38rem;
+        border-radius: 4px; background: #7c3aed20; color: var(--accent-light);
+        border: 1px solid #7c3aed30; flex-shrink: 0; white-space: nowrap;
+      }
 
-      /* Conversation list */
-      .conv-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.75rem; }
+      /* === DOC FILTER BADGE === */
+      .doc-filter-badge {
+        display: none; align-items: center; gap: 0.45rem;
+        background: #7c3aed18; border: 1px solid #7c3aed44;
+        border-radius: 20px; padding: 0.22rem 0.55rem 0.22rem 0.7rem;
+        font-size: 0.72rem; font-weight: 600; color: var(--accent-light);
+        white-space: nowrap; overflow: hidden; max-width: 260px;
+      }
+      .doc-filter-badge .doc-filter-name { overflow:hidden; text-overflow:ellipsis; }
+      .doc-filter-badge button {
+        background: none; border: none; color: var(--accent-light);
+        cursor: pointer; font-size: 0.85rem; line-height: 1;
+        padding: 0 0.1rem; opacity: 0.7; transition: opacity var(--t);
+        font-family: inherit;
+      }
+      .doc-filter-badge button:hover { opacity: 1; }
+
+      /* === CONV LIST === */
+      .conv-list {
+        display:flex; flex-direction:column; gap:0.32rem;
+        margin-top:0.7rem; max-height:240px; overflow-y:auto;
+      }
       .conv-item {
-        background: #0f1117; border: 1px solid #2d3148; border-radius: 8px;
-        padding: 0.5rem 0.75rem; display: flex; align-items: center; gap: 0.5rem;
-        cursor: pointer; transition: border-color 0.15s;
+        background: var(--surface); border: 1px solid var(--border-soft);
+        border-radius: 9px; padding: 0.45rem 0.7rem;
+        display: flex; align-items: center; gap: 0.45rem;
+        cursor: pointer; transition: all var(--t);
       }
-      .conv-item:hover { border-color: #7c3aed55; }
-      .conv-item.active { border-color: #7c3aed; background: #7c3aed11; }
-      .conv-item .conv-info { flex: 1; min-width: 0; }
-      .conv-item .conv-title { font-size: 0.82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .conv-item .conv-meta  { font-size: 0.7rem; color: #475569; margin-top: 0.1rem; }
+      .conv-item:hover { border-color: #7c3aed55; background: #7c3aed08; }
+      .conv-item.active { border-color: var(--accent); background: var(--accent-glow); }
+      .conv-dot {
+        width: 6px; height: 6px; border-radius: 50%;
+        background: var(--text-muted); flex-shrink: 0; transition: background var(--t);
+      }
+      .conv-item.active .conv-dot { background: var(--accent-light); box-shadow: 0 0 5px var(--accent-light); }
+      .conv-info { flex:1; min-width:0; }
+      .conv-title { font-size: 0.79rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .conv-meta  { font-size: 0.66rem; color: var(--text-muted); margin-top: 0.08rem; }
 
-      /* ─── Main pane ──────────────────────────────────── */
-      .main-pane { display: flex; flex-direction: column; gap: 1.25rem; }
+      /* === MAIN PANE === */
+      .main-pane { display:flex; flex-direction:column; gap:1rem; }
 
-      /* Chat messages */
+      .chat-header {
+        display:flex; align-items:center; justify-content:space-between; margin-bottom:0.9rem;
+      }
+      .chat-title-text { font-size: 0.88rem; font-weight: 700; color: var(--text); }
+      .conv-badge {
+        font-size: 0.66rem; padding: 0.13rem 0.5rem; border-radius: 20px;
+        background: var(--accent-glow); color: var(--accent-light);
+        border: 1px solid #7c3aed44; font-weight: 600;
+      }
+
       .chat-history {
-        background: #1e2130; border: 1px solid #2d3148; border-radius: 12px;
-        padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;
-        min-height: 120px; max-height: 420px; overflow-y: auto;
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 12px; padding: 1rem;
+        display:flex; flex-direction:column; gap:0.8rem;
+        min-height: 160px; max-height: 460px; overflow-y: auto;
       }
-      .msg { display: flex; flex-direction: column; gap: 0.2rem; }
-      .msg.user .bubble  { background: #7c3aed22; border: 1px solid #7c3aed44; align-self: flex-end; border-radius: 12px 12px 4px 12px; }
-      .msg.assistant .bubble { background: #0f1117; border: 1px solid #2d3148; align-self: flex-start; border-radius: 12px 12px 12px 4px; }
-      .bubble { padding: 0.65rem 0.9rem; font-size: 0.88rem; line-height: 1.6; max-width: 90%; white-space: pre-wrap; word-break: break-word; }
-      .msg-role { font-size: 0.7rem; color: #475569; padding: 0 0.2rem; }
-      .msg.user .msg-role  { text-align: right; color: #a78bfa88; }
-      .msg.assistant .msg-role { color: #47556988; }
 
-      /* Streaming cursor */
-      .cursor::after { content: "▋"; animation: blink 0.8s step-end infinite; opacity: 1; }
+      .msg { display:flex; flex-direction:column; gap:0.22rem; }
+      .msg.user      { align-items:flex-end; }
+      .msg.assistant { align-items:flex-start; }
+
+      .msg-header {
+        display:flex; align-items:center; gap:0.35rem;
+        font-size: 0.66rem; color: var(--text-muted); padding: 0 0.2rem;
+      }
+      .msg.user .msg-header { flex-direction:row-reverse; color:#a78bfa77; }
+
+      .msg-avatar {
+        width: 18px; height: 18px; border-radius: 50%;
+        display:flex; align-items:center; justify-content:center;
+        font-size: 0.5rem; font-weight: 700; flex-shrink:0;
+      }
+      .msg.user      .msg-avatar { background: linear-gradient(135deg, #7c3aed, #a855f7); color:#fff; }
+      .msg.assistant .msg-avatar { background: linear-gradient(135deg, #1e3560, #2d4a80); border:1px solid #1e40af44; color:#93c5fd; }
+
+      .bubble {
+        padding: 0.65rem 0.95rem; font-size: 0.84rem; line-height: 1.65;
+        max-width: 86%; white-space: pre-wrap; word-break: break-word; border-radius: 14px;
+      }
+      .msg.user .bubble {
+        background: linear-gradient(135deg, #7c3aed22, #6d28d918);
+        border: 1px solid #7c3aed44; border-bottom-right-radius: 3px; color: #ddd4fe;
+      }
+      .msg.assistant .bubble {
+        background: var(--card); border: 1px solid var(--border);
+        border-bottom-left-radius: 3px; color: var(--text);
+      }
+
+      .cursor::after { content: "|"; animation: blink 0.8s step-end infinite; margin-left: 1px; }
       @keyframes blink { 50% { opacity: 0; } }
 
-      /* Citations */
-      .citations { display: flex; flex-direction: column; gap: 0.5rem; }
-      .citation {
-        background: #0f1117; border: 1px solid #2d3148; border-radius: 8px;
-        padding: 0.65rem 0.9rem; font-size: 0.8rem;
+      .qa-input-row { display:flex; gap:0.45rem; align-items:flex-end; margin-top:0.8rem; }
+      .qa-input-row input { flex:1; border-radius: 9px; }
+      .qa-input-row .btn { width:auto; margin-top:0; padding:0.58rem 1.1rem; border-radius:9px; }
+
+      /* === CITATIONS === */
+      .citations-section {
+        display:none; flex-direction:column; gap:0.45rem; margin-top:0.7rem;
       }
-      .citation .meta { color: #a78bfa; font-weight: 600; margin-bottom: 0.25rem; }
-      .citation .text { color: #94a3b8; line-height: 1.5; }
+      .citations-label {
+        font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+        letter-spacing: 0.07em; color: var(--text-sub);
+        display:flex; align-items:center; gap:0.35rem;
+      }
+      .citation {
+        background: var(--surface); border: 1px solid var(--border-soft);
+        border-left: 3px solid #7c3aed55; border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+        padding: 0.55rem 0.85rem; font-size: 0.77rem; transition: border-left-color var(--t);
+      }
+      .citation:hover { border-left-color: var(--accent); }
+      .citation .meta { color: var(--accent-light); font-weight: 600; margin-bottom: 0.25rem; display:flex; align-items:center; gap:0.45rem; }
+      .sim-badge {
+        font-size: 0.63rem; padding: 0.05rem 0.32rem; border-radius: 4px;
+        background: #7c3aed12; color: var(--accent-light); border: 1px solid #7c3aed30;
+      }
+      .citation .text { color: var(--text-sub); line-height: 1.55; }
+      .trace-bar { font-size: 0.65rem; color: var(--text-muted); margin-top: 0.55rem; font-family: 'Courier New', monospace; word-break: break-all; }
 
-      .trace-bar { font-size: 0.7rem; color: #334155; margin-top: 0.5rem; word-break: break-all; }
+      /* === EMPTY STATE === */
+      .empty { color: var(--text-muted); font-size: 0.79rem; text-align: center; padding: 1.4rem 0.5rem; line-height: 1.6; }
+      .empty .ei { margin-bottom: 0.5rem; opacity: 0.5; display:flex; justify-content:center; }
 
-      .qa-input-row { display: flex; gap: 0.5rem; align-items: flex-end; }
-      .qa-input-row input { flex: 1; margin: 0; }
-      .qa-input-row button { width: auto; margin: 0; padding: 0.6rem 1rem; white-space: nowrap; }
+      .row { display:flex; gap:0.45rem; align-items:center; }
+      .row > .btn { flex:1; }
 
-      /* Empty state */
-      .empty { color: #334155; font-size: 0.82rem; text-align: center; padding: 1.5rem 0; }
+      /* === AUTH OVERLAY === */
+      .auth-overlay {
+        position: fixed; inset: 0; background: rgba(5,8,15,0.92);
+        display:flex; align-items:center; justify-content:center;
+        z-index: 1000; backdrop-filter: blur(20px) brightness(0.35);
+      }
+      .auth-card {
+        background: var(--card); border: 1px solid var(--border);
+        border-radius: 20px; padding: 2.2rem 1.9rem;
+        width: 100%; max-width: 390px;
+        box-shadow: 0 24px 70px #00000080, 0 0 0 1px #7c3aed20;
+        position: relative;
+      }
+      .auth-card::before {
+        content: ''; position: absolute; top: -80px; left: 50%;
+        transform: translateX(-50%);
+        width: 220px; height: 220px;
+        background: radial-gradient(circle, #7c3aed3a, transparent 65%);
+        pointer-events: none;
+      }
+      .auth-logo {
+        display:flex; flex-direction:column; align-items:center;
+        gap: 0.45rem; margin-bottom: 1.6rem;
+      }
+      .auth-logo .aicon {
+        width: 46px; height: 46px;
+        background: linear-gradient(135deg, #7c3aed, #a855f7);
+        border-radius: 13px; display:flex; align-items:center; justify-content:center;
+        box-shadow: 0 0 22px #7c3aed55;
+      }
+      .auth-logo h1 { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.03em; color: var(--text); }
+      .auth-logo h1 .hi { color: var(--accent-light); }
+      .auth-logo p { font-size: 0.78rem; color: var(--text-sub); }
+
+      /* === SESSION EXPIRED BANNER === */
+      .session-expired-banner {
+        display: none; align-items: center; gap: 0.5rem;
+        background: var(--error-bg); border: 1px solid var(--error-bdr);
+        border-radius: var(--radius-sm); padding: 0.55rem 0.85rem;
+        margin-bottom: 1.1rem; font-size: 0.8rem; color: var(--error-text);
+        font-weight: 600;
+      }
     </style>
   </head>
   <body>
-    <header>
-      <h1>Doc Intelligence</h1>
-      <p>RAG-powered document Q&amp;A — local &amp; private</p>
-    </header>
 
-    <div class="layout">
-      <!-- ══ SIDEBAR ══════════════════════════════════════════════ -->
+    <!-- AUTH OVERLAY -->
+    <div id="authOverlay" class="auth-overlay" style="display:none">
+      <div class="auth-card">
+        <div class="auth-logo">
+          <div class="aicon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+              <path d="M12 2a7 7 0 017 7c0 2.5-1.3 4.7-3.3 6L14 19H10l-1.7-4C6.3 13.7 5 11.5 5 9a7 7 0 017-7z"/>
+              <line x1="9" y1="22" x2="15" y2="22"/>
+              <line x1="10" y1="19" x2="14" y2="19"/>
+            </svg>
+          </div>
+          <h1>Doc<span class="hi">Intel</span></h1>
+          <p>RAG-powered document intelligence</p>
+        </div>
+
+        <div id="sessionExpiredBanner" class="session-expired-banner">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          Session expired &mdash; please sign in again.
+        </div>
+
+        <div class="tabs">
+          <div class="tab active" id="authTabLogin"    onclick="authSwitchTab('login')">Sign In</div>
+          <div class="tab"        id="authTabRegister" onclick="authSwitchTab('register')">Create Account</div>
+        </div>
+
+        <div id="authPaneLogin">
+          <label>Email</label>
+          <input type="email"    id="loginEmail"    placeholder="you@example.com" />
+          <label class="mt">Password</label>
+          <input type="password" id="loginPassword" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" />
+          <button class="btn btn-primary" id="loginBtn">Sign In</button>
+          <div id="loginStatus" class="status"></div>
+        </div>
+
+        <div id="authPaneRegister" style="display:none">
+          <label>Email</label>
+          <input type="email"    id="registerEmail"    placeholder="you@example.com" />
+          <label class="mt">Password <span class="dim">(min 8 chars)</span></label>
+          <input type="password" id="registerPassword" placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;" />
+          <button class="btn btn-primary" id="registerBtn">Create Account</button>
+          <div id="registerStatus" class="status"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOP NAV -->
+    <nav class="topnav">
+      <a class="brand" href="#">
+        <div class="brand-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+            <path d="M12 2a7 7 0 017 7c0 2.5-1.3 4.7-3.3 6L14 19H10l-1.7-4C6.3 13.7 5 11.5 5 9a7 7 0 017-7z"/>
+          </svg>
+        </div>
+        <span class="brand-name">Doc<span class="hi">Intel</span></span>
+      </a>
+      <span class="tagline">RAG-powered document Q&amp;A &middot; local &amp; private</span>
+      <div class="spacer"></div>
+      <div id="userBadge">
+        <div class="avatar" id="userInitials">U</div>
+        <span id="userEmail"></span>
+        <button id="signOutBtn" onclick="logout()">Sign out</button>
+      </div>
+    </nav>
+
+    <!-- PAGE -->
+    <div class="page">
+
+      <!-- SIDEBAR -->
       <div class="sidebar">
 
-        <!-- Ingest card -->
+        <!-- Ingest -->
         <div class="card">
-          <h2>📄 Ingest Document</h2>
-
+          <div class="card-title">
+            <span class="icon-wrap">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+            </span>
+            Ingest Document
+          </div>
           <div class="tabs">
             <div class="tab active" id="tabText" onclick="switchTab('text')">Paste Text</div>
-            <div class="tab"       id="tabFile" onclick="switchTab('file')">Upload File</div>
+            <div class="tab"        id="tabFile" onclick="switchTab('file')">Upload File</div>
           </div>
-
-          <!-- Text pane -->
           <div id="paneText">
             <label>Document name</label>
             <input type="text" id="sourceName" placeholder="e.g. report.txt" />
             <label class="mt">Content</label>
-            <textarea id="docContent" placeholder="Paste your document content here…"></textarea>
+            <textarea id="docContent" placeholder="Paste document content here..."></textarea>
           </div>
-
-          <!-- File pane -->
           <div id="paneFile" style="display:none">
-            <label>File  <span style="color:#475569">(PDF, DOCX, TXT, MD)</span></label>
-            <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md" />
-            <label class="mt">Display name <span style="color:#475569">(optional)</span></label>
+            <div class="drop-zone" id="dropZone">
+              <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md" />
+              <div class="drop-zone-icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                </svg>
+              </div>
+              <div class="drop-zone-label"><strong>Click to select</strong> or drag &amp; drop</div>
+              <div class="drop-zone-hint">PDF &middot; DOCX &middot; TXT &middot; MD</div>
+            </div>
+            <label class="mt">Display name <span class="dim">(optional)</span></label>
             <input type="text" id="fileSourceName" placeholder="Defaults to filename" />
           </div>
-
-          <button id="ingestBtn">Ingest</button>
+          <button class="btn btn-primary" id="ingestBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+            Ingest
+          </button>
           <div id="ingestStatus" class="status"></div>
         </div>
 
-        <!-- Document library -->
+        <!-- Doc Library -->
         <div class="card">
-          <h2>🗂 Document Library</h2>
-          <button class="secondary" style="margin-top:0" onclick="loadDocuments()">↻ Refresh</button>
+          <div class="card-title">
+            <span class="icon-wrap">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M4 6h16M4 10h16M4 14h10"/></svg>
+            </span>
+            Document Library
+          </div>
+          <button class="btn btn-secondary" style="margin-top:0" onclick="loadDocuments()">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+            Refresh
+          </button>
           <div class="doc-list" id="docList">
-            <div class="empty">No documents yet.</div>
+            <div class="empty">
+              <div class="ei"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+              No documents yet.
+            </div>
           </div>
         </div>
 
         <!-- Conversations -->
         <div class="card">
-          <h2>💬 Conversations</h2>
-          <button onclick="newConversation()">+ New Conversation</button>
-          <button class="secondary" onclick="loadConversations()">↻ Refresh</button>
+          <div class="card-title">
+            <span class="icon-wrap">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+            </span>
+            Conversations
+          </div>
+          <div class="row">
+            <button class="btn btn-primary"   style="margin-top:0" onclick="newConversation()">+ New</button>
+            <button class="btn btn-secondary" style="margin-top:0;width:auto;padding:0.58rem 0.75rem" onclick="loadConversations()">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+            </button>
+          </div>
           <div class="conv-list" id="convList">
-            <div class="empty">No conversations yet.</div>
+            <div class="empty">
+              <div class="ei"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg></div>
+              No conversations yet.
+            </div>
           </div>
         </div>
 
       </div><!-- /sidebar -->
 
-      <!-- ══ MAIN PANE ════════════════════════════════════════════ -->
+      <!-- MAIN PANE -->
       <div class="main-pane">
-
-        <!-- Chat history -->
-        <div class="card">
-          <h2 id="chatTitle">💬 Ask a Question</h2>
-
-          <div class="chat-history" id="chatHistory">
-            <div class="empty" id="chatEmpty">Select or create a conversation, then ask a question.</div>
+        <div class="card" style="flex:1">
+          <div class="chat-header">
+            <span class="chat-title-text" id="chatTitle">Ask a Question</span>
+            <div style="display:flex;align-items:center;gap:0.5rem">
+              <div class="doc-filter-badge" id="docFilterBadge">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span class="doc-filter-name" id="docFilterName"></span>
+                <button onclick="clearDocFilter()" title="Remove filter">&times;</button>
+              </div>
+              <span id="convBadge" class="conv-badge" style="display:none">Active</span>
+            </div>
           </div>
 
-          <div id="citationsWrap" class="citations" style="margin-top:0.75rem;display:none"></div>
+          <div class="chat-history" id="chatHistory">
+            <div class="empty" id="chatEmpty">
+              <div class="ei">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              </div>
+              Select or create a conversation, then ask a question about your documents.
+            </div>
+          </div>
+
+          <div class="citations-section" id="citationsWrap"></div>
           <div class="trace-bar" id="traceBar"></div>
 
-          <div class="qa-input-row mt">
-            <input type="text" id="question" placeholder="Ask something about your documents…" />
-            <button id="askBtn" style="white-space:nowrap" onclick="ask()">Ask</button>
+          <div class="qa-input-row">
+            <input type="text" id="question" placeholder="Ask something about your documents..." />
+            <button class="btn btn-primary" id="askBtn" onclick="ask()">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              Ask
+            </button>
           </div>
           <div id="qaStatus" class="status"></div>
         </div>
-
       </div><!-- /main-pane -->
-    </div><!-- /layout -->
 
-    <script type="module">
-      const API = "http://localhost:8000";
+    </div><!-- /page -->
 
-      /* ── State ─────────────────────────────────────────────── */
-      let activeConvId = null;   // selected conversation id
-
-      /* ── Helpers ─────────────────────────────────────────── */
-      function setStatus(el, type, msg) {
-        el.className = `status ${type}`;
-        el.textContent = msg;
-      }
-
-      function fmt(isoStr) {
-        return new Date(isoStr).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
-      }
-
-      function fmtBytes(b) {
-        if (b < 1024) return b + " B";
-        if (b < 1024 * 1024) return (b / 1024).toFixed(1) + " KB";
-        return (b / 1024 / 1024).toFixed(2) + " MB";
-      }
-
-      /* ── Tab switching ────────────────────────────────────── */
-      window.switchTab = function(tab) {
-        document.getElementById("paneText").style.display = tab === "text" ? "" : "none";
-        document.getElementById("paneFile").style.display = tab === "file" ? "" : "none";
-        document.getElementById("tabText").classList.toggle("active", tab === "text");
-        document.getElementById("tabFile").classList.toggle("active", tab === "file");
-      };
-
-      /* ── Document library ─────────────────────────────────── */
-      window.loadDocuments = async function() {
-        const list = document.getElementById("docList");
-        try {
-          const res = await fetch(`${API}/v1/documents`);
-          const docs = await res.json();
-          if (!docs.length) {
-            list.innerHTML = '<div class="empty">No documents yet.</div>';
-            return;
-          }
-          list.innerHTML = "";
-          docs.forEach(d => {
-            const item = document.createElement("div");
-            item.className = "doc-item";
-            item.innerHTML = `
-              <div class="doc-info">
-                <div class="doc-name" title="${d.source_name}">${d.source_name}</div>
-                <div class="doc-meta">${d.chunk_count} chunks · ${fmtBytes(d.size_bytes)} · ${fmt(d.created_at)}</div>
-              </div>
-              <button class="danger" onclick="deleteDoc(${d.id}, this)">Delete</button>`;
-            list.appendChild(item);
-          });
-        } catch (err) {
-          list.innerHTML = `<div class="empty" style="color:#f87171">Failed to load documents.</div>`;
-        }
-      };
-
-      window.deleteDoc = async function(id, btn) {
-        if (!confirm("Delete this document and all its chunks?")) return;
-        btn.disabled = true;
-        const res = await fetch(`${API}/v1/documents/${id}`, { method: "DELETE" });
-        if (res.ok || res.status === 204) {
-          loadDocuments();
-        } else {
-          btn.disabled = false;
-          alert("Delete failed.");
-        }
-      };
-
-      /* ── Ingest ───────────────────────────────────────────── */
-      document.getElementById("ingestBtn").addEventListener("click", async () => {
-        const btn        = document.getElementById("ingestBtn");
-        const statusEl   = document.getElementById("ingestStatus");
-        const isFile     = document.getElementById("tabFile").classList.contains("active");
-
-        btn.disabled = true;
-        setStatus(statusEl, "info", "Ingesting — chunking & embedding…");
-
-        try {
-          let res;
-          if (isFile) {
-            const fileInput = document.getElementById("fileInput");
-            const fileName  = document.getElementById("fileSourceName").value.trim();
-            if (!fileInput.files.length) {
-              setStatus(statusEl, "error", "Please select a file.");
-              btn.disabled = false;
-              return;
-            }
-            const form = new FormData();
-            form.append("file", fileInput.files[0]);
-            if (fileName) form.append("source_name", fileName);
-
-            res = await fetch(`${API}/v1/ingest/file`, { method: "POST", body: form });
-          } else {
-            const name    = document.getElementById("sourceName").value.trim();
-            const content = document.getElementById("docContent").value.trim();
-            if (!name)    { setStatus(statusEl, "error", "Document name is required."); btn.disabled = false; return; }
-            if (!content) { setStatus(statusEl, "error", "Content cannot be empty.");   btn.disabled = false; return; }
-
-            res = await fetch(`${API}/v1/ingest`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ source_name: name, content }),
-            });
-          }
-
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-
-          setStatus(statusEl, "ok", `✓ Ingested "${data.source_name || "document"}" — ${data.chunk_count} chunks`);
-          loadDocuments();
-        } catch (err) {
-          setStatus(statusEl, "error", `Error: ${err.message}`);
-        } finally {
-          btn.disabled = false;
-        }
-      });
-
-      /* ── Conversations ───────────────────────────────────── */
-      window.loadConversations = async function() {
-        const list = document.getElementById("convList");
-        try {
-          const res   = await fetch(`${API}/v1/conversations/`);
-          const convs = await res.json();
-          if (!convs.length) {
-            list.innerHTML = '<div class="empty">No conversations yet.</div>';
-            return;
-          }
-          list.innerHTML = "";
-          convs.forEach(c => {
-            const item = document.createElement("div");
-            item.className = "conv-item" + (c.id === activeConvId ? " active" : "");
-            item.dataset.id = c.id;
-            item.innerHTML = `
-              <div class="conv-info" onclick="selectConversation(${c.id}, '${(c.title || "Conversation #" + c.id).replace(/'/g, "\\'")}')">
-                <div class="conv-title">${c.title || "Conversation #" + c.id}</div>
-                <div class="conv-meta">${c.message_count} messages · ${fmt(c.updated_at)}</div>
-              </div>
-              <button class="danger" onclick="deleteConv(${c.id})">✕</button>`;
-            list.appendChild(item);
-          });
-        } catch (err) {
-          list.innerHTML = `<div class="empty" style="color:#f87171">Failed to load.</div>`;
-        }
-      };
-
-      window.newConversation = async function() {
-        const title = prompt("Conversation title (optional):") || null;
-        const res   = await fetch(`${API}/v1/conversations/`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ title }),
-        });
-        const data = await res.json();
-        if (res.ok) {
-          await loadConversations();
-          selectConversation(data.id, data.title || "Conversation #" + data.id);
-        }
-      };
-
-      window.deleteConv = async function(id) {
-        if (!confirm("Delete this conversation?")) return;
-        await fetch(`${API}/v1/conversations/${id}`, { method: "DELETE" });
-        if (activeConvId === id) {
-          activeConvId = null;
-          document.getElementById("chatHistory").innerHTML = '<div class="empty" id="chatEmpty">Select or create a conversation, then ask a question.</div>';
-          document.getElementById("chatTitle").textContent = "💬 Ask a Question";
-          document.getElementById("citationsWrap").style.display = "none";
-        }
-        loadConversations();
-      };
-
-      window.selectConversation = async function(id, title) {
-        activeConvId = id;
-        document.getElementById("chatTitle").textContent = `💬 ${title}`;
-
-        // Update UI active state
-        document.querySelectorAll(".conv-item").forEach(el => {
-          el.classList.toggle("active", parseInt(el.dataset.id) === id);
-        });
-
-        // Load history
-        const res  = await fetch(`${API}/v1/conversations/${id}/messages`);
-        const msgs = await res.json();
-        const hist = document.getElementById("chatHistory");
-        hist.innerHTML = "";
-        if (!msgs.length) {
-          hist.innerHTML = '<div class="empty">No messages yet. Ask your first question!</div>';
-        } else {
-          msgs.forEach(m => appendMessage(m.role, m.content, false));
-          hist.scrollTop = hist.scrollHeight;
-        }
-        document.getElementById("citationsWrap").style.display = "none";
-        document.getElementById("traceBar").textContent = "";
-      };
-
-      /* ── Chat helpers ─────────────────────────────────── */
-      function appendMessage(role, content, withCursor = false) {
-        const hist = document.getElementById("chatHistory");
-        // Remove empty placeholder
-        const empty = hist.querySelector(".empty");
-        if (empty) empty.remove();
-
-        const msg    = document.createElement("div");
-        msg.className = `msg ${role}`;
-        const label  = role === "user" ? "You" : "Assistant";
-        msg.innerHTML = `
-          <div class="msg-role">${label}</div>
-          <div class="bubble${withCursor ? " cursor" : ""}">${escHtml(content)}</div>`;
-        hist.appendChild(msg);
-        hist.scrollTop = hist.scrollHeight;
-        return msg.querySelector(".bubble");
-      }
-
-      function escHtml(str) {
-        return str.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-      }
-
-      function renderCitations(citations) {
-        const wrap = document.getElementById("citationsWrap");
-        if (!citations.length) { wrap.style.display = "none"; return; }
-        wrap.style.display = "flex";
-        wrap.innerHTML = `<label style="font-size:.8rem;color:#94a3b8">Sources (${citations.length})</label>`;
-        citations.forEach((c, i) => {
-          const div = document.createElement("div");
-          div.className = "citation";
-          div.innerHTML = `
-            <div class="meta">[${i+1}] ${escHtml(c.source_name)} · chunk ${c.chunk_index} · ${c.similarity}</div>
-            <div class="text">${escHtml(c.chunk_text)}</div>`;
-          wrap.appendChild(div);
-        });
-      }
-
-      /* ── Ask (streaming SSE) ──────────────────────────── */
-      window.ask = async function() {
-        const btn      = document.getElementById("askBtn");
-        const statusEl = document.getElementById("qaStatus");
-        const question = document.getElementById("question").value.trim();
-
-        if (!question) { setStatus(statusEl, "error", "Please enter a question."); return; }
-        if (!activeConvId) { setStatus(statusEl, "error", "Select or create a conversation first."); return; }
-
-        btn.disabled = true;
-        document.getElementById("question").value = "";
-        setStatus(statusEl, "info", "Thinking…");
-        document.getElementById("citationsWrap").style.display = "none";
-        document.getElementById("traceBar").textContent = "";
-
-        // Show user message immediately
-        appendMessage("user", question);
-
-        try {
-          const res = await fetch(`${API}/v1/qa/stream`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ question, conversation_id: activeConvId }),
-          });
-
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err.detail || `HTTP ${res.status}`);
-          }
-
-          const reader  = res.body.getReader();
-          const decoder = new TextDecoder();
-          let buffer    = "";
-          let bubble    = null;  // assistant bubble element
-          let fullText  = "";
-
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n\n");
-            buffer = lines.pop();   // keep incomplete chunk
-
-            for (const line of lines) {
-              if (!line.startsWith("data: ")) continue;
-              const payload = line.slice(6);
-              if (payload === "[DONE]") break;
-
-              let evt;
-              try { evt = JSON.parse(payload); } catch { continue; }
-
-              if (evt.type === "meta") {
-                renderCitations(evt.citations || []);
-                if (evt.trace_id) {
-                  document.getElementById("traceBar").textContent = `trace_id: ${evt.trace_id}`;
-                }
-              } else if (evt.type === "token") {
-                if (!bubble) {
-                  bubble   = appendMessage("assistant", "", true);
-                  fullText = "";
-                }
-                fullText += evt.content;
-                bubble.textContent = fullText;  // textContent prevents XSS, no escaping needed
-                bubble.classList.add("cursor");
-                document.getElementById("chatHistory").scrollTop =
-                  document.getElementById("chatHistory").scrollHeight;
-              } else if (evt.type === "error") {
-                setStatus(statusEl, "error", `Error: ${evt.detail}`);
-              }
-            }
-          }
-
-          // Remove streaming cursor
-          if (bubble) bubble.classList.remove("cursor");
-          loadConversations();   // refresh message counts in sidebar
-          setStatus(statusEl, "ok", "Done.");
-        } catch (err) {
-          setStatus(statusEl, "error", `Error: ${err.message}`);
-        } finally {
-          btn.disabled = false;
-        }
-      };
-
-      /* Enter key */
-      document.getElementById("question").addEventListener("keydown", e => {
-        if (e.key === "Enter" && !e.shiftKey) ask();
-      });
-
-      /* ── Init ─────────────────────────────────────────── */
-      loadDocuments();
-      loadConversations();
-    </script>
+    <script type="module" src="/src/main.js"></script>
   </body>
 </html>

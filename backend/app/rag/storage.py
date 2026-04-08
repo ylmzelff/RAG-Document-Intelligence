@@ -22,11 +22,15 @@ def ensure_rag_tables(database_url: str, embed_dim: int) -> None:
     sql = f"""
     CREATE TABLE IF NOT EXISTS documents (
         id          BIGSERIAL PRIMARY KEY,
+        user_id     BIGINT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         source_name TEXT      NOT NULL,
-        content_hash TEXT     NOT NULL UNIQUE,
+        content_hash TEXT     NOT NULL,
         size_bytes  INTEGER   NOT NULL,
         created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS documents_user_hash_idx
+        ON documents (user_id, content_hash);
 
     CREATE TABLE IF NOT EXISTS chunks (
         id          BIGSERIAL PRIMARY KEY,
@@ -47,9 +51,15 @@ def ensure_rag_tables(database_url: str, embed_dim: int) -> None:
     CREATE INDEX IF NOT EXISTS embeddings_vector_idx
         ON embeddings USING hnsw (vector vector_cosine_ops);
     """
+    # Add user_id column to existing tables created before multi-tenancy
+    migration_sql = """
+    ALTER TABLE documents ADD COLUMN IF NOT EXISTS
+        user_id BIGINT REFERENCES users(id) ON DELETE CASCADE;
+    """
     with connect(database_url) as conn:
         register_vector(conn)
         with conn.cursor() as cur:
+            cur.execute(migration_sql)
             cur.execute(sql)
         conn.commit()
 
@@ -63,6 +73,7 @@ def upsert_document(
     source_name: str,
     content_hash: str,
     size_bytes: int,
+    user_id: int,
 ) -> int:
     """Insert document or update source_name on hash conflict; return id.
 
@@ -70,9 +81,9 @@ def upsert_document(
     can be re-ingested cleanly.
     """
     upsert_sql = """
-    INSERT INTO documents (source_name, content_hash, size_bytes)
-    VALUES (%s, %s, %s)
-    ON CONFLICT (content_hash)
+    INSERT INTO documents (user_id, source_name, content_hash, size_bytes)
+    VALUES (%s, %s, %s, %s)
+    ON CONFLICT (user_id, content_hash)
         DO UPDATE SET source_name = EXCLUDED.source_name
     RETURNING id;
     """
@@ -80,7 +91,7 @@ def upsert_document(
 
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(upsert_sql, (source_name, content_hash, size_bytes))
+            cur.execute(upsert_sql, (user_id, source_name, content_hash, size_bytes))
             doc_id: int = cur.fetchone()[0]
             cur.execute(delete_chunks_sql, (doc_id,))
         conn.commit()
@@ -131,13 +142,15 @@ def search_similar(
     query_vector: list[float],
     top_k: int,
     threshold: float,
+    user_id: int,
+    document_id: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Return the top-k chunks whose cosine similarity meets the threshold.
+    """Return the top-k chunks for *user_id* whose cosine similarity meets the threshold.
 
-    Each result dict contains: chunk_id, chunk_text, chunk_index, metadata,
-    document_id, source_name, similarity.
+    When *document_id* is provided the search is scoped to that single document.
     """
-    sql = """
+    doc_filter = "AND d.id = %s" if document_id is not None else ""
+    sql = f"""
     WITH query AS (SELECT %s::vector AS vec)
     SELECT
         c.id          AS chunk_id,
@@ -152,13 +165,20 @@ def search_similar(
     JOIN chunks   c ON c.id = e.chunk_id
     JOIN documents d ON d.id = c.document_id
     WHERE 1 - (e.vector <=> query.vec) >= %s
+      AND d.user_id = %s
+      {doc_filter}
     ORDER BY e.vector <=> query.vec
     LIMIT %s;
     """
+    params: list = [query_vector, threshold, user_id]
+    if document_id is not None:
+        params.append(document_id)
+    params.append(top_k)
+
     with connect(database_url) as conn:
         register_vector(conn)
         with conn.cursor() as cur:
-            cur.execute(sql, (query_vector, threshold, top_k))
+            cur.execute(sql, params)
             cols = [desc.name for desc in cur.description]
             rows = cur.fetchall()
 
@@ -169,8 +189,8 @@ def search_similar(
 # Document listing & deletion
 # ---------------------------------------------------------------------------
 
-def list_documents(database_url: str) -> list[dict]:
-    """Return all documents ordered by newest first, with chunk counts."""
+def list_documents(database_url: str, user_id: int) -> list[dict]:
+    """Return documents belonging to *user_id*, newest first, with chunk counts."""
     sql = """
     SELECT
         d.id,
@@ -180,19 +200,20 @@ def list_documents(database_url: str) -> list[dict]:
         COUNT(c.id)::int AS chunk_count
     FROM documents d
     LEFT JOIN chunks c ON c.document_id = d.id
+    WHERE d.user_id = %s
     GROUP BY d.id
     ORDER BY d.created_at DESC;
     """
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql)
+            cur.execute(sql, (user_id,))
             cols = [desc.name for desc in cur.description]
             rows = cur.fetchall()
     return [dict(zip(cols, row)) for row in rows]
 
 
-def get_document_with_stats(database_url: str, document_id: int) -> dict | None:
-    """Return a single document with its chunk count, or None if not found."""
+def get_document_with_stats(database_url: str, document_id: int, user_id: int) -> dict | None:
+    """Return a single document owned by *user_id* with its chunk count, or None."""
     sql = """
     SELECT
         d.id,
@@ -203,12 +224,12 @@ def get_document_with_stats(database_url: str, document_id: int) -> dict | None:
         COUNT(c.id)::int AS chunk_count
     FROM documents d
     LEFT JOIN chunks c ON c.document_id = d.id
-    WHERE d.id = %s
+    WHERE d.id = %s AND d.user_id = %s
     GROUP BY d.id;
     """
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql, (document_id,))
+            cur.execute(sql, (document_id, user_id))
             cols = [desc.name for desc in cur.description]
             row = cur.fetchone()
     if row is None:
@@ -216,15 +237,15 @@ def get_document_with_stats(database_url: str, document_id: int) -> dict | None:
     return dict(zip(cols, row))
 
 
-def delete_document(database_url: str, document_id: int) -> bool:
-    """Delete a document and all its chunks/embeddings (CASCADE).
+def delete_document(database_url: str, document_id: int, user_id: int) -> bool:
+    """Delete a document owned by *user_id* and all its chunks/embeddings (CASCADE).
 
-    Returns True if the document existed, False if not found.
+    Returns True if the document existed and was deleted, False if not found.
     """
-    sql = "DELETE FROM documents WHERE id = %s RETURNING id;"
+    sql = "DELETE FROM documents WHERE id = %s AND user_id = %s RETURNING id;"
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql, (document_id,))
+            cur.execute(sql, (document_id, user_id))
             row = cur.fetchone()
         conn.commit()
     return row is not None

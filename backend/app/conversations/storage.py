@@ -27,6 +27,7 @@ def ensure_conversation_tables(database_url: str) -> None:
     sql = """
     CREATE TABLE IF NOT EXISTS conversations (
         id         BIGSERIAL PRIMARY KEY,
+        user_id    BIGINT    NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         title      TEXT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -35,6 +36,7 @@ def ensure_conversation_tables(database_url: str) -> None:
     CREATE TABLE IF NOT EXISTS messages (
         id              BIGSERIAL PRIMARY KEY,
         conversation_id BIGINT  NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+        user_id         BIGINT  REFERENCES users(id) ON DELETE SET NULL,
         role            TEXT    NOT NULL CHECK (role IN ('user', 'assistant')),
         content         TEXT    NOT NULL,
         created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -42,9 +44,19 @@ def ensure_conversation_tables(database_url: str) -> None:
 
     CREATE INDEX IF NOT EXISTS messages_conv_idx
         ON messages (conversation_id, created_at ASC);
+
+    CREATE INDEX IF NOT EXISTS messages_user_idx
+        ON messages (user_id);
+    """
+    migration_sql = """
+    ALTER TABLE conversations ADD COLUMN IF NOT EXISTS
+        user_id BIGINT REFERENCES users(id) ON DELETE CASCADE;
+    ALTER TABLE messages ADD COLUMN IF NOT EXISTS
+        user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
     """
     with connect(database_url) as conn:
         with conn.cursor() as cur:
+            cur.execute(migration_sql)
             cur.execute(sql)
         conn.commit()
 
@@ -53,16 +65,16 @@ def ensure_conversation_tables(database_url: str) -> None:
 # Conversation CRUD
 # ---------------------------------------------------------------------------
 
-def create_conversation(database_url: str, title: str | None = None) -> dict[str, Any]:
-    """Insert a new conversation row and return its record."""
+def create_conversation(database_url: str, user_id: int, title: str | None = None) -> dict[str, Any]:
+    """Insert a new conversation row for *user_id* and return its record."""
     sql = """
-    INSERT INTO conversations (title)
-    VALUES (%s)
+    INSERT INTO conversations (user_id, title)
+    VALUES (%s, %s)
     RETURNING id, title, created_at, updated_at;
     """
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql, (title,))
+            cur.execute(sql, (user_id, title))
             row = cur.fetchone()
         conn.commit()
     return {
@@ -74,8 +86,8 @@ def create_conversation(database_url: str, title: str | None = None) -> dict[str
     }
 
 
-def list_conversations(database_url: str) -> list[dict[str, Any]]:
-    """Return all conversations ordered by most recently updated, with message counts."""
+def list_conversations(database_url: str, user_id: int) -> list[dict[str, Any]]:
+    """Return conversations belonging to *user_id*, most recently updated first."""
     sql = """
     SELECT
         c.id,
@@ -85,12 +97,13 @@ def list_conversations(database_url: str) -> list[dict[str, Any]]:
         COUNT(m.id)::int AS message_count
     FROM conversations c
     LEFT JOIN messages m ON m.conversation_id = c.id
+    WHERE c.user_id = %s
     GROUP BY c.id
     ORDER BY c.updated_at DESC;
     """
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql)
+            cur.execute(sql, (user_id,))
             cols = [desc.name for desc in cur.description]
             rows = cur.fetchall()
     return [dict(zip(cols, row)) for row in rows]
@@ -117,39 +130,45 @@ def append_messages(
     conversation_id: int,
     user_content: str,
     assistant_content: str,
+    user_id: int | None = None,
 ) -> None:
     """Append a user/assistant message pair and bump conversation.updated_at."""
     insert_sql = """
-    INSERT INTO messages (conversation_id, role, content)
-    VALUES (%s, %s, %s);
+    INSERT INTO messages (conversation_id, user_id, role, content)
+    VALUES (%s, %s, %s, %s);
     """
     bump_sql = "UPDATE conversations SET updated_at = NOW() WHERE id = %s;"
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(insert_sql, (conversation_id, "user", user_content))
-            cur.execute(insert_sql, (conversation_id, "assistant", assistant_content))
+            cur.execute(insert_sql, (conversation_id, user_id, "user", user_content))
+            cur.execute(insert_sql, (conversation_id, user_id, "assistant", assistant_content))
             cur.execute(bump_sql, (conversation_id,))
         conn.commit()
 
 
-def conversation_exists(database_url: str, conversation_id: int) -> bool:
-    """Return True if the conversation row exists."""
-    sql = "SELECT 1 FROM conversations WHERE id = %s;"
+def conversation_exists(database_url: str, conversation_id: int, user_id: int | None = None) -> bool:
+    """Return True if the conversation exists (and optionally belongs to *user_id*)."""
+    if user_id is not None:
+        sql = "SELECT 1 FROM conversations WHERE id = %s AND user_id = %s;"
+        params = (conversation_id, user_id)
+    else:
+        sql = "SELECT 1 FROM conversations WHERE id = %s;"
+        params = (conversation_id,)
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql, (conversation_id,))
+            cur.execute(sql, params)
             return cur.fetchone() is not None
 
 
-def delete_conversation(database_url: str, conversation_id: int) -> bool:
-    """Delete a conversation and all its messages (CASCADE).
+def delete_conversation(database_url: str, conversation_id: int, user_id: int) -> bool:
+    """Delete a conversation owned by *user_id* and all its messages (CASCADE).
 
-    Returns True if deleted, False if not found.
+    Returns True if deleted, False if not found or belongs to another user.
     """
-    sql = "DELETE FROM conversations WHERE id = %s RETURNING id;"
+    sql = "DELETE FROM conversations WHERE id = %s AND user_id = %s RETURNING id;"
     with connect(database_url) as conn:
         with conn.cursor() as cur:
-            cur.execute(sql, (conversation_id,))
+            cur.execute(sql, (conversation_id, user_id))
             row = cur.fetchone()
         conn.commit()
     return row is not None

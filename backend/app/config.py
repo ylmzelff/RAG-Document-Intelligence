@@ -18,6 +18,11 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4o-mini"
     openai_base_url: str = "https://api.openai.com/v1"
 
+    # Auth / JWT settings
+    jwt_secret: str = "change-me-in-production"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60
+
     # RAG settings
     rag_chunk_size: int = 600
     rag_chunk_overlap: int = 100
@@ -25,6 +30,8 @@ class Settings(BaseSettings):
     rag_similarity_threshold: float = 0.3
     rag_embed_dim: int = 768          # nomic-embed-text output dimension
     rag_max_upload_bytes: int = 5 * 1024 * 1024   # 5 MB
+    rag_rerank_enabled: bool = True
+    rag_rerank_top_n: int = 3
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -5,11 +5,11 @@ belong to a conversation, which accumulates history used to provide context
 in subsequent questions.
 """
 
-from __future__ import annotations
-
-from fastapi import APIRouter, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
+from app.auth.dependencies import get_current_user
+from app.auth.models import UserOut
 from app.config import settings
 from app.conversations import storage as conv_storage
 
@@ -49,8 +49,11 @@ class ConversationOut(BaseModel):
     status_code=status.HTTP_201_CREATED,
     summary="Create a new conversation",
 )
-def create_conversation(body: ConversationCreate) -> ConversationOut:
-    row = conv_storage.create_conversation(settings.database_url, body.title)
+def create_conversation(
+    body: ConversationCreate,
+    current_user: UserOut = Depends(get_current_user),
+) -> ConversationOut:
+    row = conv_storage.create_conversation(settings.database_url, current_user.id, body.title)
     return ConversationOut(
         id=row["id"],
         title=row["title"],
@@ -65,8 +68,8 @@ def create_conversation(body: ConversationCreate) -> ConversationOut:
     response_model=list[ConversationOut],
     summary="List all conversations",
 )
-def list_conversations() -> list[ConversationOut]:
-    rows = conv_storage.list_conversations(settings.database_url)
+def list_conversations(current_user: UserOut = Depends(get_current_user)) -> list[ConversationOut]:
+    rows = conv_storage.list_conversations(settings.database_url, current_user.id)
     return [
         ConversationOut(
             id=r["id"],
@@ -84,8 +87,11 @@ def list_conversations() -> list[ConversationOut]:
     response_model=list[MessageOut],
     summary="List all messages in a conversation",
 )
-def get_messages(conversation_id: int) -> list[MessageOut]:
-    if not conv_storage.conversation_exists(settings.database_url, conversation_id):
+def get_messages(
+    conversation_id: int,
+    current_user: UserOut = Depends(get_current_user),
+) -> list[MessageOut]:
+    if not conv_storage.conversation_exists(settings.database_url, conversation_id, current_user.id):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Conversation {conversation_id} not found.",
@@ -108,8 +114,11 @@ def get_messages(conversation_id: int) -> list[MessageOut]:
     response_class=Response,
     summary="Delete a conversation and all its messages",
 )
-def delete_conversation(conversation_id: int) -> Response:
-    deleted = conv_storage.delete_conversation(settings.database_url, conversation_id)
+def delete_conversation(
+    conversation_id: int,
+    current_user: UserOut = Depends(get_current_user),
+) -> Response:
+    deleted = conv_storage.delete_conversation(settings.database_url, conversation_id, current_user.id)
     if not deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

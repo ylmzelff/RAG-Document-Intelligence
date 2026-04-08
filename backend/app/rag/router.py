@@ -25,14 +25,16 @@ On mid-stream error:
   data: [DONE]
 """
 
-from __future__ import annotations
-
 import json
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile, status
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
+from app.auth.dependencies import get_current_user
+from app.auth.models import UserOut
 from app.config import settings
 from app.conversations import storage as conv_storage
 from app.providers.base import ProviderConfigurationError, ProviderRequestError
@@ -41,6 +43,9 @@ from app.rag import ingestion, retrieval
 from app.rag import storage as rag_storage
 from app.rag.file_parser import extract_text, mime_from_filename
 from app.tracing.storage import add_span, utcnow
+
+router = APIRouter(prefix="/v1", tags=["rag"])
+_limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter(prefix="/v1", tags=["rag"])
 
@@ -82,6 +87,7 @@ class Citation(BaseModel):
 class QARequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
     conversation_id: int | None = None
+    document_id: int | None = None
     debug: bool = False
 
 
@@ -133,6 +139,7 @@ async def _run_ingestion(
     source_name: str,
     content: str,
     trace_id: str | None,
+    user_id: int,
 ) -> dict:
     """Shared ingestion logic for text and file endpoints."""
     if len(content.encode()) > settings.rag_max_upload_bytes:
@@ -152,6 +159,7 @@ async def _run_ingestion(
             trace_id=trace_id,
             chunk_size=settings.rag_chunk_size,
             overlap=settings.rag_chunk_overlap,
+            user_id=user_id,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -177,10 +185,15 @@ async def _run_ingestion(
     status_code=status.HTTP_201_CREATED,
     summary="Ingest a plain-text document into the vector store",
 )
-async def ingest_endpoint(request: Request, body: IngestRequest) -> IngestResponse:
+@_limiter.limit("5/minute")
+async def ingest_endpoint(
+    request: Request,
+    body: IngestRequest,
+    current_user: UserOut = Depends(get_current_user),
+) -> IngestResponse:
     trace_id: str | None = getattr(request.state, "trace_id", None)
     result = await _run_ingestion(
-        settings.database_url, body.source_name, body.content, trace_id
+        settings.database_url, body.source_name, body.content, trace_id, current_user.id
     )
     return IngestResponse(
         document_id=result["document_id"],
@@ -195,6 +208,7 @@ async def ingest_endpoint(request: Request, body: IngestRequest) -> IngestRespon
     status_code=status.HTTP_201_CREATED,
     summary="Ingest a PDF, DOCX, or plain-text file",
 )
+@_limiter.limit("5/minute")
 async def ingest_file_endpoint(
     request: Request,
     file: UploadFile = File(..., description="PDF, DOCX, TXT, or Markdown file"),
@@ -204,6 +218,7 @@ async def ingest_file_endpoint(
         max_length=255,
         description="Display name; defaults to the original filename",
     ),
+    current_user: UserOut = Depends(get_current_user),
 ) -> IngestResponse:
     filename = file.filename or "upload"
     display_name = source_name or filename
@@ -225,7 +240,7 @@ async def ingest_file_endpoint(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
         )
 
-    result = await _run_ingestion(settings.database_url, display_name, content, trace_id)
+    result = await _run_ingestion(settings.database_url, display_name, content, trace_id, current_user.id)
     return IngestResponse(
         document_id=result["document_id"],
         chunk_count=result["chunk_count"],
@@ -242,8 +257,8 @@ async def ingest_file_endpoint(
     response_model=list[DocumentOut],
     summary="List all ingested documents",
 )
-def list_documents() -> list[DocumentOut]:
-    rows = rag_storage.list_documents(settings.database_url)
+def list_documents(current_user: UserOut = Depends(get_current_user)) -> list[DocumentOut]:
+    rows = rag_storage.list_documents(settings.database_url, current_user.id)
     return [
         DocumentOut(
             id=r["id"],
@@ -261,8 +276,8 @@ def list_documents() -> list[DocumentOut]:
     response_model=DocumentDetail,
     summary="Get a single document with stats",
 )
-def get_document(document_id: int) -> DocumentDetail:
-    row = rag_storage.get_document_with_stats(settings.database_url, document_id)
+def get_document(document_id: int, current_user: UserOut = Depends(get_current_user)) -> DocumentDetail:
+    row = rag_storage.get_document_with_stats(settings.database_url, document_id, current_user.id)
     if row is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -284,8 +299,8 @@ def get_document(document_id: int) -> DocumentDetail:
     response_class=Response,
     summary="Delete a document and all its chunks/embeddings",
 )
-def delete_document(document_id: int) -> Response:
-    deleted = rag_storage.delete_document(settings.database_url, document_id)
+def delete_document(document_id: int, current_user: UserOut = Depends(get_current_user)) -> Response:
+    deleted = rag_storage.delete_document(settings.database_url, document_id, current_user.id)
     if not deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -303,12 +318,17 @@ def delete_document(document_id: int) -> Response:
     response_model=QAResponse,
     summary="Answer a question using RAG (non-streaming)",
 )
-async def qa_endpoint(request: Request, body: QARequest) -> QAResponse:
+@_limiter.limit("10/minute")
+async def qa_endpoint(
+    request: Request,
+    body: QARequest,
+    current_user: UserOut = Depends(get_current_user),
+) -> QAResponse:
     trace_id: str | None = getattr(request.state, "trace_id", None)
     db = settings.database_url
 
     if body.conversation_id is not None:
-        if not conv_storage.conversation_exists(db, body.conversation_id):
+        if not conv_storage.conversation_exists(db, body.conversation_id, current_user.id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Conversation {body.conversation_id} not found.",
@@ -325,6 +345,8 @@ async def qa_endpoint(request: Request, body: QARequest) -> QAResponse:
             trace_id=trace_id,
             top_k=settings.rag_top_k,
             threshold=settings.rag_similarity_threshold,
+            user_id=current_user.id,
+            document_id=body.document_id,
         )
     except (ProviderConfigurationError, ProviderRequestError) as exc:
         raise HTTPException(
@@ -368,7 +390,9 @@ async def qa_endpoint(request: Request, body: QARequest) -> QAResponse:
         )
 
     if body.conversation_id is not None:
-        conv_storage.append_messages(db, body.conversation_id, body.question, answer)
+        conv_storage.append_messages(
+            db, body.conversation_id, body.question, answer, user_id=current_user.id
+        )
 
     citations = [
         Citation(
@@ -394,13 +418,18 @@ async def qa_endpoint(request: Request, body: QARequest) -> QAResponse:
     summary="Answer a question using RAG with SSE token streaming",
     response_class=StreamingResponse,
 )
-async def qa_stream_endpoint(request: Request, body: QARequest) -> StreamingResponse:
+@_limiter.limit("10/minute")
+async def qa_stream_endpoint(
+    request: Request,
+    body: QARequest,
+    current_user: UserOut = Depends(get_current_user),
+) -> StreamingResponse:
     """Stream the LLM answer token-by-token via Server-Sent Events."""
     trace_id: str | None = getattr(request.state, "trace_id", None)
     db = settings.database_url
 
     if body.conversation_id is not None:
-        if not conv_storage.conversation_exists(db, body.conversation_id):
+        if not conv_storage.conversation_exists(db, body.conversation_id, current_user.id):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Conversation {body.conversation_id} not found.",
@@ -417,6 +446,8 @@ async def qa_stream_endpoint(request: Request, body: QARequest) -> StreamingResp
             trace_id=trace_id,
             top_k=settings.rag_top_k,
             threshold=settings.rag_similarity_threshold,
+            user_id=current_user.id,
+            document_id=body.document_id,
         )
     except (ProviderConfigurationError, ProviderRequestError) as exc:
         raise HTTPException(
@@ -498,7 +529,8 @@ async def qa_stream_endpoint(request: Request, body: QARequest) -> StreamingResp
         if body.conversation_id is not None and full_answer:
             try:
                 conv_storage.append_messages(
-                    db, body.conversation_id, body.question, full_answer
+                    db, body.conversation_id, body.question, full_answer,
+                    user_id=current_user.id,
                 )
             except Exception:
                 pass

@@ -16,6 +16,7 @@ async def ingest_document(
     trace_id: str | None,
     chunk_size: int,
     overlap: int,
+    user_id: int,
 ) -> dict[str, Any]:
     """Full ingestion pipeline: save → chunk → embed → persist.
 
@@ -26,7 +27,7 @@ async def ingest_document(
     size_bytes = len(content.encode())
 
     document_id = rag_storage.upsert_document(
-        database_url, source_name, content_hash, size_bytes
+        database_url, source_name, content_hash, size_bytes, user_id
     )
 
     # --- chunking span ---
